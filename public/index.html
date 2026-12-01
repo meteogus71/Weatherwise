@@ -3578,7 +3578,7 @@ html body[data-frame-shadow="off"] #overview > .weather-layout > .atmospheric-ca
 #satellite .ww-sat-control select{min-height:38px;border:1px solid var(--line);border-radius:9px;background:var(--panel2);color:var(--text);padding:7px 10px}
 #satellite .ww-sat-btn{min-height:38px;border:1px solid var(--line);border-radius:9px;background:var(--panel2);color:var(--text);padding:8px 13px;cursor:pointer}
 #satellite .ww-sat-btn.primary{background:var(--blue);border-color:var(--blue);color:white}
-#satellite .ww-sat-map{height:min(70vh,760px);min-height:430px;width:100%;border:1px solid var(--line);border-radius:13px;overflow:hidden;background:#071b2a}
+#satellite .ww-sat-map{height:min(70vh,760px);min-height:430px;width:100%;border:1px solid var(--line);border-radius:13px;overflow:hidden;background:#101923}
 #satellite .ww-sat-player{display:grid;grid-template-columns:auto auto minmax(140px,1fr) auto auto;align-items:center;gap:10px;margin-top:12px}
 #satellite .ww-sat-player input{width:100%;accent-color:var(--cyan)}
 #satellite .ww-sat-time{font-variant-numeric:tabular-nums;font-size:12px;color:var(--text);white-space:nowrap}
@@ -4791,9 +4791,32 @@ const threeDayBackButton=document.getElementById('threeDayBack');if(threeDayBack
 
 // EUMETSAT MTG satellite viewer (WMS). One WMS layer is updated per frame;
 // timestamps are UTC and the service remains the source of truth for availability.
-let wwSatMap = null, wwSatLayer = null, wwSatBoundaryLayer = null, wwSatPlayTimer = null, wwSatRefreshTimer = null;
+let wwSatMap = null, wwSatLayer = null, wwSatBoundaryLayer = null, wwSatBoundaryLoading = false, wwSatPlayTimer = null, wwSatRefreshTimer = null;
 let wwSatFrameTimes = [], wwSatFrameIndex = 36, wwSatInitialized = false;
 const WW_EUMETSAT_WMS = 'https://view.eumetsat.int/geoserver/wms';
+// Natural Earth country polygons: one transparent vector outline draws both
+// international borders and coastlines, without roads, cities or labels.
+const WW_SAT_BOUNDARIES_GEOJSON = 'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_admin_0_countries.geojson';
+function wwSatLoadBoundaries(){
+  if(wwSatBoundaryLayer || wwSatBoundaryLoading || !wwSatMap) return;
+  wwSatBoundaryLoading = true;
+  wwSatSetStatus('Φόρτωση ακτογραμμών και συνόρων χωρών…');
+  fetch(WW_SAT_BOUNDARIES_GEOJSON, {cache:'force-cache'})
+    .then(response=>{if(!response.ok) throw new Error('HTTP '+response.status); return response.json();})
+    .then(geojson=>{
+      wwSatBoundaryLayer = L.geoJSON(geojson, {
+        interactive:false,
+        style:()=>({color:'#f4f7fb',weight:1.15,opacity:.9,fill:false,fillOpacity:0,lineCap:'round',lineJoin:'round'})
+      }).addTo(wwSatMap);
+      wwSatBoundaryLoading = false;
+      wwSatSetStatus('EUMETSAT MTG · Ακτογραμμές και διεθνή σύνορα ενεργά · Χωρίς οδικό ή ονομαστικό υπόβαθρο');
+    })
+    .catch(error=>{
+      wwSatBoundaryLoading = false;
+      console.error('WeatherWise satellite boundaries:', error);
+      wwSatSetStatus('Δεν φορτώθηκαν τα σύνορα/ακτογραμμές. Έλεγξε τη σύνδεση και ανανέωσε τον χάρτη.');
+    });
+}
 function wwSatUtcStamp(date){
   return date.toISOString().replace(/\.\d{3}Z$/, 'Z');
 }
@@ -4876,25 +4899,9 @@ function wwSatInit(){
     wwSatMap=L.map(el,{zoomControl:true,minZoom:5,maxZoom:12,preferCanvas:false}).setView([38.5,23.5],6);
     wwSatMap.setMaxBounds([[33.0,18.0],[43.0,31.0]]);
     wwSatMap.options.maxBoundsViscosity=0.85;
-    // No street/topographic basemap: keep the satellite image clean and add
-    // only country outlines (the same polygon outlines also draw coastlines).
-    // This Esri feature layer contains country boundaries, without place labels.
-    const boundaryUrl='https://livingatlas.esri.in/server/rest/services/Global/GL_WorldBoundaries/MapServer/0/query?where=1%3D1&outFields=country&returnGeometry=true&outSR=4326&f=geojson';
-    fetch(boundaryUrl,{mode:'cors'})
-      .then(response=>{if(!response.ok)throw new Error('HTTP '+response.status);return response.json();})
-      .then(geojson=>{
-        if(!wwSatMap)return;
-        if(wwSatBoundaryLayer)wwSatMap.removeLayer(wwSatBoundaryLayer);
-        wwSatBoundaryLayer=L.geoJSON(geojson,{
-          style:()=>({color:'#f4f7fb',weight:1.15,opacity:.88,fill:false}),
-          interactive:false,
-          attribution:'Country boundaries © Esri'
-        }).addTo(wwSatMap);
-      })
-      .catch(error=>{
-        console.warn('Satellite country boundaries unavailable:',error);
-        wwSatSetStatus('Η δορυφορική εικόνα είναι διαθέσιμη, αλλά δεν φορτώθηκαν τα σύνορα χωρών.');
-      });
+    // No street/topographic basemap: keep only the satellite image underneath
+    // the dedicated transparent country/coastline vector overlay.
+    wwSatMap.getContainer().style.background='#07111b';
     wwSatLayer=L.tileLayer.wms(WW_EUMETSAT_WMS,{
       layers:'mtg_fd:vis06_hrfi',
       styles:'',
@@ -4905,6 +4912,8 @@ function wwSatInit(){
       opacity:1,
       attribution:'Satellite imagery © EUMETSAT / NASA'
     }).addTo(wwSatMap);
+    // Add after the satellite WMS so the thin white vector outlines stay on top.
+    wwSatLoadBoundaries();
     wwSatLayer.on('loading',()=>wwSatSetStatus('Λήψη δορυφορικών εικόνων από EUMETSAT…'));
     wwSatLayer.on('load',()=>wwSatSetStatus('EUMETSAT MTG · '+wwSatUtcStamp(wwSatFrameTimes[wwSatFrameIndex])+' · Εικόνα φορτώθηκε'));
     wwSatLayer.on('tileerror',()=>wwSatSetStatus('Η υπηρεσία EUMETSAT δεν επέστρεψε εικόνα για αυτό το καρέ. Δοκίμασε νεότερο χρόνο ή άλλο προϊόν.'));
