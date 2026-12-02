@@ -1296,6 +1296,11 @@ async function proxyCdseWms(url, res) {
 }
 
 const server = http.createServer(async (req, res) => {
+  const url = new URL(
+    req.url,
+    `http://${req.headers.host || 'localhost'}`
+  );
+
   if (
     req.method === 'GET' &&
     url.pathname === '/api/sentinel/status'
@@ -1349,11 +1354,6 @@ const server = http.createServer(async (req, res) => {
     return proxyCdseWms(url, res);
   }
 
-
-  const url = new URL(
-    req.url,
-    `http://${req.headers.host || 'localhost'}`
-  );
 
   if (
     req.method === 'GET' &&
