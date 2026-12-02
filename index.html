@@ -4875,75 +4875,65 @@ function wwSatSetTimelineEnabled(enabled){
     ?'MTG: οι τελευταίες 6 ώρες με βήμα 10 λεπτών. VIIRS: ημερήσιο προϊόν NASA GIBS, όχι συνεχής ακολουθία 10 λεπτών. Την ημέρα εμφανίζεται True Color (375 m native I-band sampling, imagery grid 250 m)· τη νύχτα Day/Night Band (750 m sensor sampling, imagery grid 500 m), που εξαρτάται από το διαθέσιμο φυσικό/τεχνητό φωτισμό και δεν είναι θερμική υπέρυθρη εικόνα.'
     :'Το VIIRS είναι ημερήσιο προϊόν και δεν διαθέτει χρονογραμμή 10 λεπτών. Η εικόνα είναι το πιο πρόσφατο διαθέσιμο ημερήσιο προϊόν NASA GIBS. True Color ημέρας: αισθητήρας 375 m (I-bands), πλέγμα απεικόνισης 250 m. Day/Night Band: αισθητήρας 750 m, πλέγμα απεικόνισης 500 m· δεν είναι θερμική υπέρυθρη εικόνα.';
 }
-let wwSatViirsAttemptId = 0;
-function wwSatLoadViirs(forceReload=false){
+async function wwSatLoadViirs(forceReload=false){
   if(!wwSatMap)return;
   wwSatSetTimelineEnabled(false);
-  wwSatStop();
-  // Keep MTG cached but hidden while VIIRS is requested.
   if(wwSatLayer)wwSatLayer.setOpacity(0);
   wwSatPendingIndex=null;
-  const attemptId=++wwSatViirsAttemptId;
-  if(wwSatViirsLayer){
-    if(wwSatMap.hasLayer(wwSatViirsLayer))wwSatMap.removeLayer(wwSatViirsLayer);
-    wwSatViirsLayer=null;
+  if(wwSatViirsLayer&&forceReload){wwSatMap.removeLayer(wwSatViirsLayer);wwSatViirsLayer=null;}
+  if(wwSatViirsLayer&&wwSatMap.hasLayer(wwSatViirsLayer)){
+    wwSatViirsLayer.setOpacity(1);
+    wwSatSetStatus('NASA VIIRS · Η τελευταία επιτυχής λήψη παραμένει ενεργή');
+    return;
   }
-
   const now=new Date();
   const isDay=wwSatIsDaylight(now);
   const layerName=isDay?'VIIRS_SNPP_CorrectedReflectance_TrueColor':'VIIRS_SNPP_DayNightBand_ENCC';
   const layerFormat=isDay?'image/jpeg':'image/png';
-  const productLabel=isDay?'True Color ημέρας':'Day/Night Band νύχτας';
-  const baseDate=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()));
-  let dayOffset=0;
-
-  const tryDate=()=>{
-    if(attemptId!==wwSatViirsAttemptId)return;
-    if(dayOffset>7){
-      wwSatViirsLayer=null;
-      wwSatSetStatus('Δεν βρέθηκε διαθέσιμη εικόνα VIIRS τις τελευταίες 8 ημέρες από τη NASA GIBS. Η MTG παραμένει διαθέσιμη.');
-      if(wwSatLayer)wwSatLayer.setOpacity(1);
-      wwSatSetTimelineEnabled(true);
-      return;
-    }
-    const requestDate=new Date(baseDate.getTime()-dayOffset*86400000);
-    const date=requestDate.toISOString().slice(0,10);
-    wwSatSetStatus('NASA VIIRS · Αναζήτηση '+productLabel+' · '+date+'…');
-    let tileLoads=0, tileErrors=0, settled=false;
+  // GIBS daily composites may not be published for the current UTC date yet.
+  // Start with yesterday and step backwards until the map returns real tiles.
+  const dates=[];
+  const base=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()));
+  base.setUTCDate(base.getUTCDate()-1);
+  for(let i=0;i<8;i++){const d=new Date(base);d.setUTCDate(base.getUTCDate()-i);dates.push(d.toISOString().slice(0,10));}
+  const timeEl=document.getElementById('wwSatTime');
+  const previousLabel=timeEl?timeEl.textContent:'';
+  wwSatSetStatus('NASA VIIRS · Αναζήτηση τελευταίας διαθέσιμης ημερήσιας λήψης…');
+  let chosen=null;
+  for(const date of dates){
     const layer=L.tileLayer.wms(WW_NASA_GIBS_WMS,{
-      layers:layerName,styles:'',format:layerFormat,
-      transparent:false,version:'1.1.1',time:date,
-      opacity:0.01,keepBuffer:3,updateWhenIdle:true,updateWhenZooming:false,
+      layers:layerName,styles:'',format:layerFormat,transparent:false,version:'1.1.1',
+      time:date,opacity:0.01,tiled:true,keepBuffer:3,updateWhenIdle:true,updateWhenZooming:false,
       attribution:'Imagery © NASA EOSDIS GIBS / VIIRS Suomi-NPP'
     });
-    wwSatViirsLayer=layer;
-    const cleanup=()=>{
-      if(wwSatMap&&wwSatMap.hasLayer(layer))wwSatMap.removeLayer(layer);
-      if(wwSatViirsLayer===layer)wwSatViirsLayer=null;
-    };
-    const fail=()=>{
-      if(settled||attemptId!==wwSatViirsAttemptId)return;
-      settled=true;
-      cleanup();
-      dayOffset++;
-      tryDate();
-    };
+    let tileLoads=0, tileErrors=0;
     layer.on('tileload',()=>{tileLoads++;});
     layer.on('tileerror',()=>{tileErrors++;});
-    layer.on('load',()=>{
-      if(settled||attemptId!==wwSatViirsAttemptId)return;
-      // A WMS layer can finish its loading cycle with blank/error tiles.
-      if(tileLoads===0 || tileErrors>tileLoads*0.75){fail();return;}
-      settled=true;
-      layer.setOpacity(1);
-      if(wwSatLayer)wwSatLayer.setOpacity(0);
-      wwSatSetStatus('NASA VIIRS · '+productLabel+' · '+date+' · εικόνα φορτώθηκε');
+    const result=await new Promise(resolve=>{
+      let finished=false;
+      const finish=ok=>{if(finished)return;finished=true;clearTimeout(timer);resolve(ok);};
+      layer.once('load',()=>finish(tileLoads>0));
+      const timer=setTimeout(()=>finish(tileLoads>0),12000);
+      layer.addTo(wwSatMap);
     });
-    layer.addTo(wwSatMap);
-    // GIBS may publish daily imagery with a delay; try older dates if this date has no tiles.
-    setTimeout(()=>{if(!settled&&attemptId===wwSatViirsAttemptId)fail();},22000);
-  };
-  tryDate();
+    if(result){
+      chosen={layer,date,tileLoads,tileErrors};
+      break;
+    }
+    if(wwSatMap.hasLayer(layer))wwSatMap.removeLayer(layer);
+  }
+  if(!chosen){
+    if(timeEl)timeEl.textContent=previousLabel||'VIIRS: μη διαθέσιμη λήψη';
+    wwSatSetStatus('NASA VIIRS · Δεν βρέθηκαν διαθέσιμα πλακίδια στις τελευταίες 8 ημερήσιες λήψεις. Η προηγούμενη εικόνα διατηρείται όπου είναι διαθέσιμη.');
+    return;
+  }
+  wwSatViirsLayer=chosen.layer;
+  chosen.layer.setOpacity(1);
+  const kind=isDay?'True Color ημέρας · ονομαστική δειγματοληψία 375 m':'Day/Night Band · ονομαστική δειγματοληψία 750 m';
+  // These GIBS products are daily composites. They do not have one exact
+  // acquisition clock-time for the whole image, so never invent one.
+  if(timeEl)timeEl.textContent='VIIRS · Ημερήσιο σύνθετο '+chosen.date+' · UTC (χωρίς ενιαία ώρα λήψης)';
+  wwSatSetStatus('NASA VIIRS · '+kind+' · ημερομηνία προϊόντος '+chosen.date+' UTC · '+chosen.tileLoads+' πλακίδια φορτώθηκαν'+(chosen.tileErrors?' · '+chosen.tileErrors+' πλακίδια με σφάλμα':''));
 }
 function wwSatLeaveViirs(){
   if(wwSatViirsLayer&&wwSatMap&&wwSatMap.hasLayer(wwSatViirsLayer))wwSatMap.removeLayer(wwSatViirsLayer);
@@ -4977,7 +4967,7 @@ function wwSatActivateFrame(index,state){
   const slider=document.getElementById('wwSatTimeline');
   if(slider)slider.value=String(index);
   const timeEl=document.getElementById('wwSatTime');
-  if(timeEl)timeEl.textContent=wwSatFormatTime(wwSatFrameTimes[index]);
+  if(timeEl)timeEl.textContent='MTG · Λήψη: '+wwSatFormatTime(wwSatFrameTimes[index]);
   wwSatSetStatus('EUMETSAT MTG · '+wwSatUtcStamp(wwSatFrameTimes[index])+' · Καρέ έτοιμο από το buffer');
   wwSatPruneFrameCache(index);
   return true;
@@ -5068,7 +5058,7 @@ function wwSatShowFrame(index){
   }
 }
 function wwSatResetProductBuffer(){
-  if(wwSatIsViirsSelected()){wwSatLoadViirs(true);return;}
+  if(wwSatIsViirsSelected()){wwSatLoadViirs(true).catch(error=>{console.error('VIIRS load:',error);wwSatSetStatus('Σφάλμα φόρτωσης NASA VIIRS.');});return;}
   wwSatLeaveViirs();
   // Keep the currently visible image as a fallback while the new product loads.
   for(const [key,state] of wwSatFrameCache){
@@ -5119,7 +5109,7 @@ function wwSatInit(){
     wwSatLoadBoundaries();
     document.getElementById('wwSatProduct')?.addEventListener('change',()=>{
       wwSatStop();
-      if(wwSatIsViirsSelected())wwSatLoadViirs(true);
+      if(wwSatIsViirsSelected())wwSatLoadViirs(true).catch(error=>{console.error('VIIRS load:',error);wwSatSetStatus('Σφάλμα φόρτωσης NASA VIIRS. Η προηγούμενη εικόνα διατηρείται.');});
       else wwSatResetProductBuffer();
     });
     document.getElementById('wwSatTimeline')?.addEventListener('input',e=>{
@@ -5131,7 +5121,7 @@ function wwSatInit(){
     document.getElementById('wwSatStepForward')?.addEventListener('click',()=>{wwSatStop();wwSatShowFrame(wwSatFrameIndex+1);});
     document.getElementById('wwSatRefresh')?.addEventListener('click',()=>{
       wwSatStop();
-      if(wwSatIsViirsSelected()){wwSatLoadViirs(true);return;}
+      if(wwSatIsViirsSelected()){wwSatLoadViirs(true).catch(error=>{console.error('VIIRS load:',error);wwSatSetStatus('Σφάλμα φόρτωσης NASA VIIRS.');});return;}
       // Refresh the time window but preserve the currently visible image as fallback.
       wwSatBuildFrames();
       wwSatResetProductBuffer();
