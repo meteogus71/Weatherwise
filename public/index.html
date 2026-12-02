@@ -3592,7 +3592,7 @@ html body[data-frame-shadow="off"] #overview > .weather-layout > .atmospheric-ca
   <div class="card ww-sat-card">
     <div class="eyebrow">EUMETSAT · NASA EOSDIS</div>
     <h2 style="margin:6px 0 4px">Δορυφορικές εικόνες</h2>
-    <p class="small">Εστίαση στην Ελλάδα. Επίλεξε MTG για συνεχή εικόνα ανά 10 λεπτά ή VIIRS για ξεχωριστή ημερήσια λήψη υψηλής χωρικής ανάλυσης. Πηγές: EUMETSAT και NASA GIBS.</p>
+    <p class="small">Εστίαση στην Ελλάδα. Επίλεξε MTG για συνεχή εικόνα ανά 10 λεπτά, VIIRS ή Sentinel-2/3 για ξεχωριστές δορυφορικές λήψεις. Πηγές: EUMETSAT, NASA και Copernicus.</p>
     <div class="ww-sat-toolbar">
       <label class="ww-sat-control">Προϊόν
         <select id="wwSatProduct">
@@ -3602,6 +3602,9 @@ html body[data-frame-shadow="off"] #overview > .weather-layout > .atmospheric-ca
           <option value="mtg_fd:rgb_geocolour">GeoColour RGB · φυσικά χρώματα</option>
           <option value="mtg_fd:rgb_cloudtype">Cloud Type RGB</option>
           <option value="viirs">VIIRS · Υψηλή ανάλυση (NASA)</option>
+          <option value="sentinel2">Sentinel-2 L2A · True Colour (10 m)</option>
+          <option value="sentinel3olci">Sentinel-3 OLCI · True Colour (300 m)</option>
+          <option value="sentinel3slstr">Sentinel-3 SLSTR · Thermal (1 km)</option>
         </select>
       </label>
       <button class="ww-sat-btn" id="wwSatRefresh" type="button">↻ Νεότερη εικόνα</button>
@@ -4802,6 +4805,76 @@ let wwSatFrameCache = new Map(), wwSatActiveFrameKey = null, wwSatPendingIndex =
 const WW_EUMETSAT_WMS = 'https://view.eumetsat.int/geoserver/wms';
 const WW_NASA_GIBS_WMS = 'https://gibs.earthdata.nasa.gov/wms/epsg3857/best/wms.cgi';
 let wwSatViirsLayer = null;
+
+let wwSatSentinelLayer = null;
+let wwSatSentinelLoadId = 0;
+const WW_CDSE_WMS = '/api/sentinel/wms';
+const WW_CDSE_LAYERS = {
+  sentinel2: 'SENTINEL-2-L2A-TRUE-COLOUR',
+  sentinel3olci: 'SENTINEL-3-OLCI-TRUE-COLOUR',
+  sentinel3slstr: 'SENTINEL-3-SLSTR-THERMAL'
+};
+function wwSatIsSentinelSelected(){
+  const value=document.getElementById('wwSatProduct')?.value;
+  return Object.prototype.hasOwnProperty.call(WW_CDSE_LAYERS,value);
+}
+function wwSatLeaveSentinel(){
+  if(wwSatSentinelLayer&&wwSatMap&&wwSatMap.hasLayer(wwSatSentinelLayer))wwSatMap.removeLayer(wwSatSentinelLayer);
+  wwSatSentinelLayer=null;
+  if(wwSatLayer)wwSatLayer.setOpacity(1);
+}
+function wwSatLoadSentinel(){
+  if(!wwSatMap||!wwSatIsSentinelSelected())return;
+  const select=document.getElementById('wwSatProduct');
+  const value=select.value;
+  const layerName=WW_CDSE_LAYERS[value];
+  const loadId=++wwSatSentinelLoadId;
+  wwSatStop();
+  wwSatSetTimelineEnabled(false);
+  wwSatSetStatus('Φόρτωση Copernicus '+layerName+'… Η ώρα λήψης της σκηνής δεν παρέχεται από το WMS και δεν θα εμφανιστεί ως ώρα ανάκτησης.');
+  const paneName='wwSatSentinelPane';
+  let pane=wwSatMap.getPane(paneName);
+  if(!pane)pane=wwSatMap.createPane(paneName);
+  pane.style.zIndex='360';
+  const next=L.tileLayer.wms(WW_CDSE_WMS,{
+    pane:paneName,
+    layers:layerName,
+    styles:'',
+    format:'image/png',
+    transparent:true,
+    version:'1.1.1',
+    opacity:0,
+    keepBuffer:2,
+    updateWhenIdle:true,
+    updateWhenZooming:false,
+    attribution:'Copernicus Sentinel imagery © ESA / Copernicus'
+  });
+  let settled=false;
+  next.once('load',()=>{
+    if(loadId!==wwSatSentinelLoadId){if(wwSatMap.hasLayer(next))wwSatMap.removeLayer(next);return;}
+    settled=true;
+    if(wwSatLayer)wwSatLayer.setOpacity(0);
+    if(wwSatSentinelLayer&&wwSatSentinelLayer!==next&&wwSatMap.hasLayer(wwSatSentinelLayer))wwSatMap.removeLayer(wwSatSentinelLayer);
+    wwSatSentinelLayer=next;
+    next.setOpacity(1);
+    next.bringToFront();
+    wwSatSetStatus('Copernicus '+layerName+' · Η εικόνα φορτώθηκε. Το WMS δεν επέστρεψε επιβεβαιωμένο χρόνο λήψης σκηνής.');
+  });
+  next.on('tileerror',()=>{
+    if(loadId===wwSatSentinelLoadId&&!settled){
+      wwSatSetStatus('Αποτυχία φόρτωσης Sentinel. Έλεγξε OAuth, Instance ID και το layer ID στο Copernicus Configuration Utility. Διατηρείται η προηγούμενη εικόνα.');
+    }
+  });
+  next.addTo(wwSatMap);
+  // If the WMS does not emit a successful load, keep the previous image visible.
+  setTimeout(()=>{
+    if(loadId===wwSatSentinelLoadId&&!settled&&wwSatSentinelLayer!==next){
+      if(wwSatMap.hasLayer(next))wwSatMap.removeLayer(next);
+      wwSatSetStatus('Δεν ολοκληρώθηκε η φόρτωση του Sentinel layer. Η προηγούμενη εικόνα παραμένει.');
+    }
+  },35000);
+}
+
 const WW_SAT_BUFFER_RADIUS = 2; // current frame + two ahead + two behind
 const WW_SAT_CACHE_LIMIT = 5;
 // Natural Earth country polygons: one transparent vector outline draws both
@@ -4877,6 +4950,7 @@ function wwSatSetTimelineEnabled(enabled){
 }
 async function wwSatLoadViirs(forceReload=false){
   if(!wwSatMap)return;
+  wwSatLeaveSentinel();
   wwSatSetTimelineEnabled(false);
   if(wwSatLayer)wwSatLayer.setOpacity(0);
   wwSatPendingIndex=null;
@@ -5033,7 +5107,7 @@ function wwSatPruneFrameCache(centerIndex){
   }
 }
 function wwSatEnsureBuffer(centerIndex){
-  if(!wwSatMap||!wwSatFrameTimes.length||wwSatIsViirsSelected())return;
+  if(!wwSatMap||!wwSatFrameTimes.length||wwSatIsViirsSelected()||wwSatIsSentinelSelected())return;
   // Request the selected frame first, then the two frames ahead and behind.
   const indexes=[centerIndex,centerIndex+1,centerIndex+2,centerIndex-1,centerIndex-2]
     .filter(i=>i>=0&&i<wwSatFrameTimes.length);
@@ -5041,7 +5115,7 @@ function wwSatEnsureBuffer(centerIndex){
   wwSatPruneFrameCache(centerIndex);
 }
 function wwSatShowFrame(index){
-  if(!wwSatFrameTimes.length||!wwSatMap||wwSatIsViirsSelected())return;
+  if(!wwSatFrameTimes.length||!wwSatMap||wwSatIsViirsSelected()||wwSatIsSentinelSelected())return;
   const target=Math.max(0,Math.min(wwSatFrameTimes.length-1,Number(index)||0));
   wwSatFrameIndex=target;
   wwSatPendingIndex=target;
@@ -5058,6 +5132,8 @@ function wwSatShowFrame(index){
   }
 }
 function wwSatResetProductBuffer(){
+  if(wwSatIsSentinelSelected()){wwSatLeaveViirs();wwSatLoadSentinel();return;}
+  wwSatLeaveSentinel();
   if(wwSatIsViirsSelected()){wwSatLoadViirs(true).catch(error=>{console.error('VIIRS load:',error);wwSatSetStatus('Σφάλμα φόρτωσης NASA VIIRS.');});return;}
   wwSatLeaveViirs();
   // Keep the currently visible image as a fallback while the new product loads.
@@ -5075,7 +5151,7 @@ function wwSatResetProductBuffer(){
 }
 function wwSatApplyAutoChannel(){
   const select=document.getElementById('wwSatProduct');
-  if(select&&select.value==='auto'&&wwSatMap&&!wwSatIsViirsSelected()){
+  if(select&&select.value==='auto'&&wwSatMap&&!wwSatIsViirsSelected()&&!wwSatIsSentinelSelected()){
     const expected=wwSatProductForIndex(wwSatFrameIndex);
     const activeProduct=wwSatLayer&&wwSatLayer.wmsParams?wwSatLayer.wmsParams.layers:null;
     const pendingProduct=wwSatFrameCache.get(wwSatFrameKey(wwSatFrameIndex))?.product;
@@ -5087,7 +5163,7 @@ function wwSatStop(){
   const b=document.getElementById('wwSatPlay');if(b)b.textContent='▶ Αναπαραγωγή';
 }
 function wwSatStart(){
-  if(!wwSatMap||wwSatIsViirsSelected())return;
+  if(!wwSatMap||wwSatIsViirsSelected()||wwSatIsSentinelSelected())return;
   wwSatStop();
   const b=document.getElementById('wwSatPlay');if(b)b.textContent='Ⅱ Παύση';
   wwSatPlayTimer=setInterval(()=>{
@@ -5122,6 +5198,7 @@ function wwSatInit(){
     document.getElementById('wwSatRefresh')?.addEventListener('click',()=>{
       wwSatStop();
       if(wwSatIsViirsSelected()){wwSatLoadViirs(true).catch(error=>{console.error('VIIRS load:',error);wwSatSetStatus('Σφάλμα φόρτωσης NASA VIIRS.');});return;}
+      if(wwSatIsSentinelSelected()){wwSatLoadSentinel();return;}
       // Refresh the time window but preserve the currently visible image as fallback.
       wwSatBuildFrames();
       wwSatResetProductBuffer();
@@ -5133,7 +5210,7 @@ function wwSatInit(){
     wwSatShowFrame(wwSatFrameIndex);
     setInterval(wwSatApplyAutoChannel,60*1000);
     wwSatRefreshTimer=setInterval(()=>{
-      if(document.getElementById('satellite')?.classList.contains('active')&&!wwSatIsViirsSelected()){
+      if(document.getElementById('satellite')?.classList.contains('active')&&!wwSatIsViirsSelected()&&!wwSatIsSentinelSelected()){
         const oldActive=wwSatActiveFrameKey;
         wwSatBuildFrames();
         // Keep old layer until the newest timestamp has completed loading.

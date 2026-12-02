@@ -1184,7 +1184,172 @@ async function getMetNorwayWeather(url) {
     : results;
 }
 
+
+// --------------------------------------------------
+// COPERNICUS DATA SPACE / SENTINEL HUB WMS PROXY
+// OAuth credentials stay on the server; never expose them to the browser.
+// --------------------------------------------------
+let cdseTokenCache = { accessToken: null, expiresAt: 0 };
+let cdseTokenPromise = null;
+
+async function getCdseAccessToken() {
+  const clientId = process.env.CDSE_CLIENT_ID;
+  const clientSecret = process.env.CDSE_CLIENT_SECRET;
+  const tokenUrl = process.env.CDSE_TOKEN_URL ||
+    'https://identity.dataspace.copernicus.eu/auth/realms/CDSE/protocol/openid-connect/token';
+
+  if (!clientId || !clientSecret) {
+    const err = new Error('Copernicus OAuth credentials are not configured');
+    err.status = 503;
+    throw err;
+  }
+
+  if (cdseTokenCache.accessToken && Date.now() < cdseTokenCache.expiresAt - 60000) {
+    return cdseTokenCache.accessToken;
+  }
+  if (cdseTokenPromise) return cdseTokenPromise;
+
+  cdseTokenPromise = (async () => {
+    const body = new URLSearchParams({
+      grant_type: 'client_credentials',
+      client_id: clientId,
+      client_secret: clientSecret
+    });
+    const response = await fetch(tokenUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body,
+      signal: AbortSignal.timeout(20000)
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok || !payload.access_token) {
+      const err = new Error(`Copernicus OAuth token request failed (HTTP ${response.status})`);
+      err.status = 502;
+      throw err;
+    }
+    cdseTokenCache = {
+      accessToken: payload.access_token,
+      expiresAt: Date.now() + Math.max(60, Number(payload.expires_in || 3600)) * 1000
+    };
+    return cdseTokenCache.accessToken;
+  })();
+
+  try {
+    return await cdseTokenPromise;
+  } finally {
+    cdseTokenPromise = null;
+  }
+}
+
+async function proxyCdseWms(url, res) {
+  const instanceId = process.env.CDSE_INSTANCE_ID;
+  if (!instanceId) {
+    return send(res, 503, JSON.stringify({ error: 'CDSE_INSTANCE_ID is not configured' }), {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store'
+    });
+  }
+
+  const allowed = new Set([
+    'service','request','version','layers','styles','format','transparent',
+    'width','height','crs','srs','bbox','exceptions','time','bgcolor',
+    'maxcc','preview','resx','resy'
+  ]);
+  const params = new URLSearchParams();
+  for (const [key, value] of url.searchParams.entries()) {
+    if (allowed.has(key.toLowerCase())) params.set(key, value);
+  }
+  const requestType = String(params.get('REQUEST') || params.get('request') || '').toLowerCase();
+  if (!['getmap', 'getcapabilities'].includes(requestType)) {
+    return send(res, 400, JSON.stringify({ error: 'Only WMS GetMap and GetCapabilities are allowed' }), {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store'
+    });
+  }
+
+  try {
+    const token = await getCdseAccessToken();
+    const upstreamUrl = `https://sh.dataspace.copernicus.eu/ogc/wms/${encodeURIComponent(instanceId)}?${params}`;
+    const upstream = await fetch(upstreamUrl, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'image/png, application/xml, text/xml, */*'
+      },
+      signal: AbortSignal.timeout(30000)
+    });
+    const data = Buffer.from(await upstream.arrayBuffer());
+    const contentType = upstream.headers.get('content-type') || 'application/octet-stream';
+    return send(res, upstream.status, data, {
+      'Content-Type': contentType,
+      'Cache-Control': upstream.ok && contentType.includes('image/') ? 'public, max-age=300' : 'no-store'
+    });
+  } catch (err) {
+    console.error('[CDSE WMS]', err.message);
+    return send(res, err.status || 502, JSON.stringify({
+      error: 'Copernicus Sentinel Hub request failed',
+      detail: err.message
+    }), {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store'
+    });
+  }
+}
+
 const server = http.createServer(async (req, res) => {
+  if (
+    req.method === 'GET' &&
+    url.pathname === '/api/sentinel/status'
+  ) {
+    const configured = Boolean(
+      process.env.CDSE_INSTANCE_ID &&
+      process.env.CDSE_CLIENT_ID &&
+      process.env.CDSE_CLIENT_SECRET
+    );
+    if (!configured) {
+      return send(res, 200, JSON.stringify({
+        configured: false,
+        authenticated: false,
+        message: 'Set CDSE_INSTANCE_ID, CDSE_CLIENT_ID and CDSE_CLIENT_SECRET in Render.'
+      }), {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store'
+      });
+    }
+    try {
+      await getCdseAccessToken();
+      return send(res, 200, JSON.stringify({
+        configured: true,
+        authenticated: true,
+        instanceId: process.env.CDSE_INSTANCE_ID,
+        layers: [
+          'SENTINEL-2-L2A-TRUE-COLOUR',
+          'SENTINEL-3-OLCI-TRUE-COLOUR',
+          'SENTINEL-3-SLSTR-THERMAL'
+        ]
+      }), {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store'
+      });
+    } catch (err) {
+      return send(res, 502, JSON.stringify({
+        configured: true,
+        authenticated: false,
+        message: err.message
+      }), {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store'
+      });
+    }
+  }
+
+  if (
+    req.method === 'GET' &&
+    url.pathname === '/api/sentinel/wms'
+  ) {
+    return proxyCdseWms(url, res);
+  }
+
+
   const url = new URL(
     req.url,
     `http://${req.headers.host || 'localhost'}`
