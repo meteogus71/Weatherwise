@@ -3590,9 +3590,9 @@ html body[data-frame-shadow="off"] #overview > .weather-layout > .atmospheric-ca
 </style>
 <section class="section" id="satellite">
   <div class="card ww-sat-card">
-    <div class="eyebrow">EUMETSAT · METEOSAT THIRD GENERATION</div>
-    <h2 style="margin:6px 0 4px">Δορυφορική εικόνα MTG</h2>
-    <p class="small">Εστίαση στην Ελλάδα. Αυτόματη επιλογή HRFI VIS 0.6 μm (500 m) την ημέρα και HRFI IR 10.5 μm (1 km) τη νύχτα, με δυνατότητα χειροκίνητης επιλογής. Πηγή: EUMETSAT.</p>
+    <div class="eyebrow">EUMETSAT · NASA EOSDIS</div>
+    <h2 style="margin:6px 0 4px">Δορυφορικές εικόνες</h2>
+    <p class="small">Εστίαση στην Ελλάδα. Επίλεξε MTG για συνεχή εικόνα ανά 10 λεπτά ή VIIRS για ξεχωριστή ημερήσια λήψη υψηλής χωρικής ανάλυσης. Πηγές: EUMETSAT και NASA GIBS.</p>
     <div class="ww-sat-toolbar">
       <label class="ww-sat-control">Προϊόν
         <select id="wwSatProduct">
@@ -3601,12 +3601,13 @@ html body[data-frame-shadow="off"] #overview > .weather-layout > .atmospheric-ca
           <option value="mtg_fd:ir105_hrfi">HRFI IR 10.5 μm · 1 km (νύχτα)</option>
           <option value="mtg_fd:rgb_geocolour">GeoColour RGB · φυσικά χρώματα</option>
           <option value="mtg_fd:rgb_cloudtype">Cloud Type RGB</option>
+          <option value="viirs">VIIRS · Υψηλή ανάλυση (NASA)</option>
         </select>
       </label>
       <button class="ww-sat-btn" id="wwSatRefresh" type="button">↻ Νεότερη εικόνα</button>
       <button class="ww-sat-btn" id="wwSatFit" type="button">Ελλάδα</button>
     </div>
-    <div id="eumetsatSatelliteMap" class="ww-sat-map" role="img" aria-label="Διαδραστικός χάρτης δορυφορικής εικόνας EUMETSAT MTG"></div>
+    <div id="eumetsatSatelliteMap" class="ww-sat-map" role="img" aria-label="Διαδραστικός χάρτης δορυφορικών εικόνων EUMETSAT MTG και NASA VIIRS"></div>
     <div class="ww-sat-player">
       <button class="ww-sat-btn primary" id="wwSatPlay" type="button">▶ Αναπαραγωγή</button>
       <button class="ww-sat-btn" id="wwSatStepBack" type="button" aria-label="Προηγούμενο καρέ">◀</button>
@@ -3615,7 +3616,7 @@ html body[data-frame-shadow="off"] #overview > .weather-layout > .atmospheric-ca
       <span class="ww-sat-time" id="wwSatTime">—</span>
     </div>
     <div class="ww-sat-status" id="wwSatStatus" aria-live="polite">Φόρτωση υπηρεσίας EUMETSAT…</div>
-    <p class="small" style="margin-top:8px">Η χρονογραμμή καλύπτει τις τελευταίες 6 ώρες με βήμα 10 λεπτών. Η διαθεσιμότητα κάθε καρέ εξαρτάται από τη δημοσίευση των αντίστοιχων δεδομένων από την EUMETSAT. Το HRFI VIS 0.6 είναι μονόχρωμο κανάλι υψηλής ανάλυσης, όχι φυσικό RGB.</p>
+    <p class="small" id="wwSatHelp" style="margin-top:8px">MTG: οι τελευταίες 6 ώρες με βήμα 10 λεπτών. VIIRS: ημερήσιο προϊόν NASA GIBS, όχι συνεχής ακολουθία 10 λεπτών. Την ημέρα εμφανίζεται True Color (375 m native I-band sampling, imagery grid 250 m)· τη νύχτα Day/Night Band (750 m sensor sampling, imagery grid 500 m), που εξαρτάται από το διαθέσιμο φυσικό/τεχνητό φωτισμό και δεν είναι θερμική υπέρυθρη εικόνα.</p>
   </div>
 </section>
 
@@ -4799,6 +4800,8 @@ let wwSatMap = null, wwSatLayer = null, wwSatBoundaryLayer = null, wwSatBoundary
 let wwSatFrameTimes = [], wwSatFrameIndex = 36, wwSatInitialized = false;
 let wwSatFrameCache = new Map(), wwSatActiveFrameKey = null, wwSatPendingIndex = null, wwSatPaneCounter = 0;
 const WW_EUMETSAT_WMS = 'https://view.eumetsat.int/geoserver/wms';
+const WW_NASA_GIBS_WMS = 'https://gibs.earthdata.nasa.gov/wms/epsg3857/best/wms.cgi';
+let wwSatViirsLayer = null;
 const WW_SAT_BUFFER_RADIUS = 2; // current frame + two ahead + two behind
 const WW_SAT_CACHE_LIMIT = 5;
 // Natural Earth country polygons: one transparent vector outline draws both
@@ -4864,8 +4867,93 @@ function wwSatIsDaylight(date){
   const elevation=90-Math.acos(Math.max(-1,Math.min(1,cosZenith)))/rad;
   return elevation>3;
 }
+function wwSatIsViirsSelected(){return document.getElementById('wwSatProduct')?.value==='viirs';}
+function wwSatSetTimelineEnabled(enabled){
+  ['wwSatTimeline','wwSatPlay','wwSatStepBack','wwSatStepForward'].forEach(id=>{const el=document.getElementById(id);if(el)el.disabled=!enabled;});
+  const help=document.getElementById('wwSatHelp');
+  if(help)help.textContent=enabled
+    ?'MTG: οι τελευταίες 6 ώρες με βήμα 10 λεπτών. VIIRS: ημερήσιο προϊόν NASA GIBS, όχι συνεχής ακολουθία 10 λεπτών. Την ημέρα εμφανίζεται True Color (375 m native I-band sampling, imagery grid 250 m)· τη νύχτα Day/Night Band (750 m sensor sampling, imagery grid 500 m), που εξαρτάται από το διαθέσιμο φυσικό/τεχνητό φωτισμό και δεν είναι θερμική υπέρυθρη εικόνα.'
+    :'Το VIIRS είναι ημερήσιο προϊόν και δεν διαθέτει χρονογραμμή 10 λεπτών. Η εικόνα είναι το πιο πρόσφατο διαθέσιμο ημερήσιο προϊόν NASA GIBS. True Color ημέρας: αισθητήρας 375 m (I-bands), πλέγμα απεικόνισης 250 m. Day/Night Band: αισθητήρας 750 m, πλέγμα απεικόνισης 500 m· δεν είναι θερμική υπέρυθρη εικόνα.';
+}
+let wwSatViirsAttemptId = 0;
+function wwSatLoadViirs(forceReload=false){
+  if(!wwSatMap)return;
+  wwSatSetTimelineEnabled(false);
+  wwSatStop();
+  // Keep MTG cached but hidden while VIIRS is requested.
+  if(wwSatLayer)wwSatLayer.setOpacity(0);
+  wwSatPendingIndex=null;
+  const attemptId=++wwSatViirsAttemptId;
+  if(wwSatViirsLayer){
+    if(wwSatMap.hasLayer(wwSatViirsLayer))wwSatMap.removeLayer(wwSatViirsLayer);
+    wwSatViirsLayer=null;
+  }
+
+  const now=new Date();
+  const isDay=wwSatIsDaylight(now);
+  const layerName=isDay?'VIIRS_SNPP_CorrectedReflectance_TrueColor':'VIIRS_SNPP_DayNightBand_ENCC';
+  const layerFormat=isDay?'image/jpeg':'image/png';
+  const productLabel=isDay?'True Color ημέρας':'Day/Night Band νύχτας';
+  const baseDate=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()));
+  let dayOffset=0;
+
+  const tryDate=()=>{
+    if(attemptId!==wwSatViirsAttemptId)return;
+    if(dayOffset>7){
+      wwSatViirsLayer=null;
+      wwSatSetStatus('Δεν βρέθηκε διαθέσιμη εικόνα VIIRS τις τελευταίες 8 ημέρες από τη NASA GIBS. Η MTG παραμένει διαθέσιμη.');
+      if(wwSatLayer)wwSatLayer.setOpacity(1);
+      wwSatSetTimelineEnabled(true);
+      return;
+    }
+    const requestDate=new Date(baseDate.getTime()-dayOffset*86400000);
+    const date=requestDate.toISOString().slice(0,10);
+    wwSatSetStatus('NASA VIIRS · Αναζήτηση '+productLabel+' · '+date+'…');
+    let tileLoads=0, tileErrors=0, settled=false;
+    const layer=L.tileLayer.wms(WW_NASA_GIBS_WMS,{
+      layers:layerName,styles:'',format:layerFormat,
+      transparent:false,version:'1.1.1',time:date,
+      opacity:0.01,keepBuffer:3,updateWhenIdle:true,updateWhenZooming:false,
+      attribution:'Imagery © NASA EOSDIS GIBS / VIIRS Suomi-NPP'
+    });
+    wwSatViirsLayer=layer;
+    const cleanup=()=>{
+      if(wwSatMap&&wwSatMap.hasLayer(layer))wwSatMap.removeLayer(layer);
+      if(wwSatViirsLayer===layer)wwSatViirsLayer=null;
+    };
+    const fail=()=>{
+      if(settled||attemptId!==wwSatViirsAttemptId)return;
+      settled=true;
+      cleanup();
+      dayOffset++;
+      tryDate();
+    };
+    layer.on('tileload',()=>{tileLoads++;});
+    layer.on('tileerror',()=>{tileErrors++;});
+    layer.on('load',()=>{
+      if(settled||attemptId!==wwSatViirsAttemptId)return;
+      // A WMS layer can finish its loading cycle with blank/error tiles.
+      if(tileLoads===0 || tileErrors>tileLoads*0.75){fail();return;}
+      settled=true;
+      layer.setOpacity(1);
+      if(wwSatLayer)wwSatLayer.setOpacity(0);
+      wwSatSetStatus('NASA VIIRS · '+productLabel+' · '+date+' · εικόνα φορτώθηκε');
+    });
+    layer.addTo(wwSatMap);
+    // GIBS may publish daily imagery with a delay; try older dates if this date has no tiles.
+    setTimeout(()=>{if(!settled&&attemptId===wwSatViirsAttemptId)fail();},22000);
+  };
+  tryDate();
+}
+function wwSatLeaveViirs(){
+  if(wwSatViirsLayer&&wwSatMap&&wwSatMap.hasLayer(wwSatViirsLayer))wwSatMap.removeLayer(wwSatViirsLayer);
+  wwSatViirsLayer=null;
+  wwSatSetTimelineEnabled(true);
+  if(wwSatLayer)wwSatLayer.setOpacity(1);
+}
 function wwSatProductForIndex(index){
   const select=document.getElementById('wwSatProduct');
+  if(select&&select.value==='viirs')return 'viirs';
   if(!select || select.value==='auto'){
     const date=wwSatFrameTimes[index]||new Date();
     return wwSatIsDaylight(date)?'mtg_fd:vis06_hrfi':'mtg_fd:ir105_hrfi';
@@ -4955,7 +5043,7 @@ function wwSatPruneFrameCache(centerIndex){
   }
 }
 function wwSatEnsureBuffer(centerIndex){
-  if(!wwSatMap||!wwSatFrameTimes.length)return;
+  if(!wwSatMap||!wwSatFrameTimes.length||wwSatIsViirsSelected())return;
   // Request the selected frame first, then the two frames ahead and behind.
   const indexes=[centerIndex,centerIndex+1,centerIndex+2,centerIndex-1,centerIndex-2]
     .filter(i=>i>=0&&i<wwSatFrameTimes.length);
@@ -4963,7 +5051,7 @@ function wwSatEnsureBuffer(centerIndex){
   wwSatPruneFrameCache(centerIndex);
 }
 function wwSatShowFrame(index){
-  if(!wwSatFrameTimes.length||!wwSatMap)return;
+  if(!wwSatFrameTimes.length||!wwSatMap||wwSatIsViirsSelected())return;
   const target=Math.max(0,Math.min(wwSatFrameTimes.length-1,Number(index)||0));
   wwSatFrameIndex=target;
   wwSatPendingIndex=target;
@@ -4980,6 +5068,8 @@ function wwSatShowFrame(index){
   }
 }
 function wwSatResetProductBuffer(){
+  if(wwSatIsViirsSelected()){wwSatLoadViirs(true);return;}
+  wwSatLeaveViirs();
   // Keep the currently visible image as a fallback while the new product loads.
   for(const [key,state] of wwSatFrameCache){
     if(key!==wwSatActiveFrameKey){
@@ -4995,7 +5085,7 @@ function wwSatResetProductBuffer(){
 }
 function wwSatApplyAutoChannel(){
   const select=document.getElementById('wwSatProduct');
-  if(select&&select.value==='auto'&&wwSatMap){
+  if(select&&select.value==='auto'&&wwSatMap&&!wwSatIsViirsSelected()){
     const expected=wwSatProductForIndex(wwSatFrameIndex);
     const activeProduct=wwSatLayer&&wwSatLayer.wmsParams?wwSatLayer.wmsParams.layers:null;
     const pendingProduct=wwSatFrameCache.get(wwSatFrameKey(wwSatFrameIndex))?.product;
@@ -5007,7 +5097,7 @@ function wwSatStop(){
   const b=document.getElementById('wwSatPlay');if(b)b.textContent='▶ Αναπαραγωγή';
 }
 function wwSatStart(){
-  if(!wwSatMap)return;
+  if(!wwSatMap||wwSatIsViirsSelected())return;
   wwSatStop();
   const b=document.getElementById('wwSatPlay');if(b)b.textContent='Ⅱ Παύση';
   wwSatPlayTimer=setInterval(()=>{
@@ -5029,7 +5119,8 @@ function wwSatInit(){
     wwSatLoadBoundaries();
     document.getElementById('wwSatProduct')?.addEventListener('change',()=>{
       wwSatStop();
-      wwSatResetProductBuffer();
+      if(wwSatIsViirsSelected())wwSatLoadViirs(true);
+      else wwSatResetProductBuffer();
     });
     document.getElementById('wwSatTimeline')?.addEventListener('input',e=>{
       wwSatStop();
@@ -5040,6 +5131,7 @@ function wwSatInit(){
     document.getElementById('wwSatStepForward')?.addEventListener('click',()=>{wwSatStop();wwSatShowFrame(wwSatFrameIndex+1);});
     document.getElementById('wwSatRefresh')?.addEventListener('click',()=>{
       wwSatStop();
+      if(wwSatIsViirsSelected()){wwSatLoadViirs(true);return;}
       // Refresh the time window but preserve the currently visible image as fallback.
       wwSatBuildFrames();
       wwSatResetProductBuffer();
@@ -5051,7 +5143,7 @@ function wwSatInit(){
     wwSatShowFrame(wwSatFrameIndex);
     setInterval(wwSatApplyAutoChannel,60*1000);
     wwSatRefreshTimer=setInterval(()=>{
-      if(document.getElementById('satellite')?.classList.contains('active')){
+      if(document.getElementById('satellite')?.classList.contains('active')&&!wwSatIsViirsSelected()){
         const oldActive=wwSatActiveFrameKey;
         wwSatBuildFrames();
         // Keep old layer until the newest timestamp has completed loading.
