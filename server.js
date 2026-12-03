@@ -1301,6 +1301,63 @@ const server = http.createServer(async (req, res) => {
     `http://${req.headers.host || 'localhost'}`
   );
 
+  if (req.method === 'GET' && url.pathname === '/api/aviation/ogimet') {
+    const rawCodes = String(url.searchParams.get('icao') || '').toUpperCase();
+    const codes = [...new Set(rawCodes.split(/[\s,;]+/).map(s => s.trim()).filter(Boolean))];
+    const type = String(url.searchParams.get('type') || 'both').toLowerCase();
+    if (!codes.length || codes.length > 8 || codes.some(code => !/^[A-Z0-9]{4}$/.test(code)) || !['both','metar','taf'].includes(type)) {
+      return send(res, 400, JSON.stringify({ error: 'Χρειάζονται 1–8 έγκυροι τετραψήφιοι κωδικοί ICAO και έγκυρος τύπος αναφοράς.' }), {
+        'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store'
+      });
+    }
+    const now = new Date();
+    const end = now.toISOString().slice(0,16).replace(/[-T:]/g,'');
+    const beginDate = new Date(now.getTime() - 12 * 60 * 60 * 1000);
+    const begin = beginDate.toISOString().slice(0,16).replace(/[-T:]/g,'');
+    const tafBeginDate = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+    const tafBegin = tafBeginDate.toISOString().slice(0,16).replace(/[-T:]/g,'');
+    function parseOgimetCsv(text) {
+      return String(text || '').split(/\r?\n/).map(line => line.trim()).filter(Boolean).map(line => {
+        const fields = line.split(',');
+        if (fields.length < 7 || !/^[A-Z0-9]{4}$/.test(fields[0])) return null;
+        const [icao, year, month, day, hour, minute] = fields;
+        const report = fields.slice(6).join(',').replace(/^"|"$/g,'').trim();
+        if (!report || /^REPORT$/i.test(report)) return null;
+        const time = [year, String(month).padStart(2,'0'), String(day).padStart(2,'0')].join('-') + ' ' +
+          String(hour).padStart(2,'0') + ':' + String(minute).padStart(2,'0') + ' UTC';
+        return { icao, time, report };
+      }).filter(Boolean);
+    }
+    async function fetchOgimet(kind, icao, from) {
+      const endpoint = kind === 'metar' ? 'getmetar' : 'gettafor';
+      const query = new URLSearchParams({ icao, begin: from, end, lang: 'eng', header: 'yes' });
+      const upstream = await fetch(`https://www.ogimet.com/cgi-bin/${endpoint}?${query}`, {
+        headers: { 'User-Agent': 'WeatherWise/1.0 (aviation weather viewer)', 'Accept': 'text/plain,*/*' },
+        signal: AbortSignal.timeout(18000)
+      });
+      if (!upstream.ok) throw new Error(`OGIMET ${kind.toUpperCase()} HTTP ${upstream.status}`);
+      return parseOgimetCsv(await upstream.text()).filter(item => item.icao === icao).slice(-8).reverse();
+    }
+    try {
+      const airports = await Promise.all(codes.map(async icao => {
+        const [metar, taf] = await Promise.all([
+          type !== 'taf' ? fetchOgimet('metar', icao, begin) : Promise.resolve([]),
+          type !== 'metar' ? fetchOgimet('taf', icao, tafBegin) : Promise.resolve([])
+        ]);
+        return { icao, label: '', metar, taf };
+      }));
+      return send(res, 200, JSON.stringify({ source: 'OGIMET', fetchedAt: new Date().toISOString(), airports }), {
+        'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store'
+      });
+    } catch (err) {
+      console.error('[OGIMET aviation]', err.message);
+      return send(res, 502, JSON.stringify({ error: 'Το OGIMET δεν είναι προσωρινά διαθέσιμο.', detail: err.message }), {
+        'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store'
+      });
+    }
+  }
+
+
   if (
     req.method === 'GET' &&
     url.pathname === '/api/sentinel/status'
