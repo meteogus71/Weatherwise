@@ -1301,6 +1301,81 @@ const server = http.createServer(async (req, res) => {
     `http://${req.headers.host || 'localhost'}`
   );
 
+
+  if (req.method === 'GET' && url.pathname === '/api/aviation/ogimet') {
+    const icao = String(url.searchParams.get('icao') || '').trim().toUpperCase();
+    const type = String(url.searchParams.get('type') || 'both').toLowerCase();
+    if (!/^[A-Z0-9]{4}$/.test(icao) || !['both','metar','taf'].includes(type)) {
+      return send(res, 400, JSON.stringify({ error: 'Χρειάζεται έγκυρος τετραψήφιος κωδικός ICAO και τύπος αναφοράς.' }), {
+        'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store'
+      });
+    }
+    try {
+      const now = new Date();
+      const from = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+      const parts = d => ({
+        year: d.getUTCFullYear(), month: d.getUTCMonth() + 1,
+        day: d.getUTCDate(), hour: d.getUTCHours()
+      });
+      const a = parts(from), b = parts(now);
+      const reports = [];
+      const kinds = type === 'both' ? ['metar','taf'] : [type];
+      for (const kind of kinds) {
+        const params = new URLSearchParams({
+          lang: 'en', lugar: icao,
+          tipo: kind === 'metar' ? 'SA' : 'FT',
+          ord: 'REV', nil: 'SI', fmt: 'txt',
+          ano: String(a.year), mes: String(a.month), day: String(a.day), hora: String(a.hour),
+          anof: String(b.year), mesf: String(b.month), dayf: String(b.day), horaf: String(b.hour)
+        });
+        const upstreamUrl = 'https://www.ogimet.com/display_metars2.php?' + params.toString();
+        const upstream = await fetch(upstreamUrl, {
+          headers: {
+            'User-Agent': 'WeatherWise/1.0 (aviation weather viewer; informational use)',
+            'Accept': 'text/plain,text/html;q=0.9,*/*;q=0.8'
+          },
+          signal: AbortSignal.timeout(18000)
+        });
+        if (!upstream.ok) throw new Error(`OGIMET επέστρεψε HTTP ${upstream.status}.`);
+        let text = await upstream.text();
+        text = text.replace(/<script[\s\S]*?<\/script>/gi, ' ')
+                   .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+                   .replace(/<[^>]+>/g, ' ')
+                   .replace(/&nbsp;/gi, ' ')
+                   .replace(/&amp;/gi, '&')
+                   .replace(/&lt;/gi, '<')
+                   .replace(/&gt;/gi, '>')
+                   .replace(/&#39;/g, "'")
+                   .replace(/&quot;/gi, '"')
+                   .replace(/[ \t]+/g, ' ')
+                   .replace(/\n\s*\n+/g, '\n')
+                   .trim();
+        const start = text.search(new RegExp(icao + '[\\s,]'));
+        if (start >= 0) text = text.slice(start);
+        text = text.slice(0, 18000);
+        reports.push({
+          label: kind === 'metar' ? `METAR / SPECI · ${icao}` : `TAF · ${icao}`,
+          text: text || 'Δεν επιστράφηκε αναφορά από το OGIMET για το τελευταίο 24ωρο.'
+        });
+      }
+      return send(res, 200, JSON.stringify({
+        icao, range: 'Τελευταίες 24 ώρες (UTC)', provider: 'OGIMET', reports
+      }), {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'public, max-age=180'
+      });
+    } catch (err) {
+      console.error('[OGIMET aviation]', err.message);
+      return send(res, 502, JSON.stringify({
+        error: 'Δεν ήταν δυνατή η ανάκτηση δεδομένων από το OGIMET αυτή τη στιγμή.',
+        detail: err.message
+      }), {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store'
+      });
+    }
+  }
+
   if (
     req.method === 'GET' &&
     url.pathname === '/api/sentinel/status'
