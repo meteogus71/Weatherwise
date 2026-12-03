@@ -2233,7 +2233,7 @@ body[data-frame-shadow="off"] .ww-day-chart,body[data-frame-shadow="off"] .ww-da
 .ww-day-chart h3{font-size:17px;margin:0 0 10px;color:var(--text)}
 .ww-day-chart-wrap{height:245px;position:relative}
 .ww-day-detail-note{color:var(--muted);font-size:12px;margin:16px 2px 0}
-.ww-three-day-card{cursor:pointer;user-select:none;transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
+.ww-three-day-card{cursor:pointer;transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
 .ww-three-day-card:hover,.ww-three-day-card:focus-visible{transform:translateY(-3px);border-color:var(--cyan);box-shadow:var(--ww-frame-shadow,0 8px 22px rgba(0,0,0,.18))!important;outline:none}
 @media(max-width:760px){.ww-day-detail-grid{grid-template-columns:1fr}.ww-day-chart-wrap{height:220px}.ww-day-detail-head{flex-direction:column;gap:12px}}
 
@@ -3369,7 +3369,7 @@ html body[data-frame-shadow="off"] #overview > .weather-layout > .atmospheric-ca
     <div class="card chart-card temp-evolution-card"><div class="card-head"><h3>Εξέλιξη της θερμοκρασίας</h3><span>ΕΠΟΜΕΝΕΣ 24 ΩΡΕΣ</span></div><div class="chart-wrap"><canvas id="tempChart"></canvas></div></div>
     <div class="ww-editorial-strip" aria-label="Μεταβλητές καιρού">
       <article class="ww-editorial-card"><div class="ww-eyebrow">WEATHER INTELLIGENCE</div><h3>Η πρόγνωση αποκτά πλαίσιο.</h3><p>Συνδυάστε τις τρέχουσες συνθήκες με την ωριαία και ημερήσια εξέλιξη, ώστε να έχετε μια ολοκληρωμένη εικόνα πριν από κάθε δραστηριότητα.</p><button type="button" onclick="document.querySelector('.nav[data-section=\\"forecast\\"]').click()">Αναλυτική πρόγνωση</button></article>
-      <article class="ww-editorial-card ww-live-observations-card" role="button" tabindex="0" aria-label="Άνοιγμα ζωντανών αεροπορικών μετρήσεων METAR και TAF" onclick="wwOpenLiveAviation()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();wwOpenLiveAviation();}"><div class="ww-eyebrow">LIVE OBSERVATIONS</div><h3>Μετρήσεις σε πραγματικό χρόνο.</h3><p>Παρακολουθήστε τις πιο πρόσφατες αεροπορικές παρατηρήσεις METAR και τις προγνώσεις TAF για οποιοδήποτε αεροδρόμιο παγκοσμίως, με δεδομένα από το OGIMET.</p><button type="button" onclick="event.stopPropagation();wwOpenLiveAviation()">Αναζήτηση METAR / TAF</button></article>
+      <article class="ww-editorial-card"><div class="ww-eyebrow">LIVE OBSERVATIONS</div><h3>Μετρήσεις σε πραγματικό χρόνο.</h3><p>Παρακολουθήστε θερμοκρασία, άνεμο, υγρασία και υετό από την επιλεγμένη τοποθεσία, μαζί με τα διαθέσιμα ατμοσφαιρικά στοιχεία.</p><button type="button" onclick="document.querySelector('.nav[data-section=\\"maps\\"]').click()">Άνοιγμα διαδραστικού χάρτη</button></article>
       <article class="ww-editorial-card"><div class="ww-eyebrow">FORECAST MODELS</div><h3>Δύο μοντέλα, μία εικόνα.</h3><p>Εναλλάξτε NOAA GFS και ECMWF IFS στα διαθέσιμα προγνωστικά πεδία και εξερευνήστε την εξέλιξη των φαινομένων στον χάρτη.</p><button type="button" onclick="document.querySelector('.nav[data-section=\\"forecast\\"]').click()">Εξερεύνηση δεδομένων</button></article>
     </div>
     <div class="ww-community-band">
@@ -3383,54 +3383,15 @@ html body[data-frame-shadow="off"] #overview > .weather-layout > .atmospheric-ca
       <h2>Ο καιρός χρειάζεται περισσότερες από μία οπτικές.</h2>
       <p>Το WeatherWise φέρνει κοντά ζωντανές μετρήσεις, προγνωστικά μοντέλα και ανθρώπινες παρατηρήσεις, με στόχο μια πιο κατανοητή εικόνα της ατμόσφαιρας.</p>
       <div class="ww-principle-grid">
-        <article role="button" tabindex="0" aria-label="Άνοιγμα αναζήτησης METAR και TAF αεροδρομίων" onclick="wwOpenLiveAviation()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();wwOpenLiveAviation();}"><div>◉</div><strong>Ζωντανά δεδομένα</strong><span>Αναζήτηση των πιο πρόσφατων METAR και TAF για αεροδρόμια σε όλο τον κόσμο μέσω OGIMET.</span><small class="ww-live-card-hint">Αναζήτηση METAR / TAF →</small></article>
+        <article><div>◉</div><strong>Ζωντανά δεδομένα</strong><span>Οι τρέχουσες συνθήκες παρουσιάζονται μαζί με την ώρα της τελευταίας ενημέρωσης.</span></article>
         <article><div>⌁</div><strong>Πολλαπλές προγνώσεις</strong><span>Ωριαία και ημερήσια εξέλιξη, με δυνατότητα εξερεύνησης διαφορετικών προγνωστικών πεδίων.</span></article>
         <article><div>◎</div><strong>Τοπική γνώση</strong><span>Οι αναφορές πολιτών προσθέτουν τοπική εμπειρία στην ευρύτερη μετεωρολογική εικόνα.</span></article>
       </div>
-
-
-
-  
-  <section class="section ww-aviation-page" id="aviation">
-    <div class="ww-aviation-page-inner">
-      <div class="ww-aviation-page-top">
-        <div>
-          <div class="ww-eyebrow">LIVE AVIATION WEATHER · OGIMET</div>
-          <h1>Αναζήτηση METAR / TAF</h1>
-          <p>Αναζήτησε τις πιο πρόσφατες αεροπορικές παρατηρήσεις METAR και τις προγνώσεις TAF για οποιοδήποτε αεροδρόμιο στον κόσμο.</p>
-        </div>
-        <button type="button" class="ww-aviation-back" onclick="navigateWeatherWiseSection('overview')">← Επιστροφή στην επισκόπηση</button>
-      </div>
-      <div class="ww-aviation-search-card">
-        <form class="ww-live-search" onsubmit="wwSearchAviation(event)">
-          <label for="wwAviationIcao">Κωδικός ICAO αεροδρομίου</label>
-          <div class="ww-live-search-row">
-            <input id="wwAviationIcao" type="text" maxlength="4" minlength="4" pattern="[A-Za-z0-9]{4}" placeholder="π.χ. LGAV" autocomplete="off" required>
-            <button type="submit" id="wwAviationSearchBtn">Αναζήτηση</button>
-          </div>
-          <div class="ww-live-type-row" aria-label="Είδος αεροπορικής αναφοράς">
-            <button type="button" class="active" data-report="both" onclick="wwSetAviationType('both',this)">METAR + TAF</button>
-            <button type="button" data-report="metar" onclick="wwSetAviationType('metar',this)">Μόνο METAR</button>
-            <button type="button" data-report="taf" onclick="wwSetAviationType('taf',this)">Μόνο TAF</button>
-          </div>
-        </form>
-        <div class="ww-aviation-examples">
-          <span>Ενδεικτικοί κωδικοί:</span>
-          <button type="button" onclick="wwUseAviationCode('LGAV')">LGAV · Αθήνα</button>
-          <button type="button" onclick="wwUseAviationCode('EGLL')">EGLL · Λονδίνο</button>
-          <button type="button" onclick="wwUseAviationCode('KJFK')">KJFK · Νέα Υόρκη</button>
-        </div>
-      </div>
-      <div id="wwAviationStatus" class="ww-live-status" aria-live="polite">Πληκτρολόγησε έναν τετραψήφιο κωδικό ICAO και επίλεξε METAR, TAF ή και τα δύο.</div>
-      <div id="wwAviationResults" class="ww-live-results"></div>
-      <div class="ww-aviation-info-grid">
-        <article><strong>METAR</strong><span>Πραγματικές μετεωρολογικές παρατηρήσεις αεροδρομίων, όπως άνεμος, ορατότητα, νέφωση, θερμοκρασία και πίεση.</span></article>
-        <article><strong>TAF</strong><span>Αεροπορική πρόγνωση για την αναμενόμενη εξέλιξη των καιρικών συνθηκών στο αεροδρόμιο.</span></article>
-      </div>
-      <div class="ww-live-source">Πηγή δεδομένων: OGIMET · Προβάλλονται οι πιο πρόσφατες διαθέσιμες αναφορές. Η διαθεσιμότητα και η χρονική κάλυψη εξαρτώνται από την πηγή.</div>
     </div>
+    <div class="notice">Οι τρέχουσες συνθήκες και οι λοιπές προγνώσεις παρέχονται από Open-Meteo. Τα προγνωστικά πεδία χαρτών χρησιμοποιούν NOAA GFS μέσω Open-Meteo ή ECMWF IFS Open Data. Η σελίδα δεν αποτελεί επίσημη υπηρεσία προειδοποιήσεων.</div>
   </section>
-<section class="section" id="maps">
+
+  <section class="section" id="maps">
 
 <div class="point-weather-shell">
  <h2 class="point-map-heading">Weather map</h2>
@@ -5275,7 +5236,7 @@ function navigateWeatherWiseSection(sectionName){
  document.querySelectorAll('.section').forEach(section=>section.classList.toggle('active',section.id===sectionName));
  const activeNav=document.querySelector('.nav[data-section="'+sectionName+'"]');
  const title=document.getElementById('pageTitle');
- if(title) title.textContent=activeNav?activeNav.textContent.trim():(sectionName==='aviation'?'METAR / TAF':'WeatherWise');
+ if(title && activeNav) title.textContent=activeNav.textContent.trim();
  const sidebar=document.getElementById('sidebar');
  if(sidebar) sidebar.classList.remove('open');
  // The detailed hourly forecast is a separate page: always start it at the top.
@@ -7075,45 +7036,7 @@ html body .main > section.wl-intro.ww-observatory-hero {
 }
 </style>
 
-<script>\n
-let wwAviationReportType='both';
-function wwOpenLiveAviation(){
- navigateWeatherWiseSection('aviation');
- setTimeout(()=>document.getElementById('wwAviationIcao')?.focus(),180);
-}
-function wwCloseLiveAviation(){navigateWeatherWiseSection('overview');}
-function wwUseAviationCode(code){const input=document.getElementById('wwAviationIcao');if(input){input.value=code;input.focus();}}
-function wwSetAviationType(type,button){
- wwAviationReportType=type;
- document.querySelectorAll('.ww-live-type-row button').forEach(b=>b.classList.toggle('active',b===button));
-}
-async function wwSearchAviation(event){
- event.preventDefault();
- const input=document.getElementById('wwAviationIcao');
- const icao=(input?.value||'').trim().toUpperCase();
- if(!/^[A-Z0-9]{4}$/.test(icao)){input?.focus();return;}
- const status=document.getElementById('wwAviationStatus');
- const results=document.getElementById('wwAviationResults');
- const btn=document.getElementById('wwAviationSearchBtn');
- status.textContent=`Αναζήτηση αναφορών για ${icao} στο OGIMET…`;
- results.innerHTML='';
- btn.disabled=true;btn.textContent='Αναζήτηση…';
- try{
-  const response=await fetch(`/api/aviation/ogimet?icao=${encodeURIComponent(icao)}&type=${encodeURIComponent(wwAviationReportType)}`);
-  const data=await response.json();
-  if(!response.ok)throw new Error(data.error||'Η αναζήτηση απέτυχε.');
-  status.textContent=`Αεροδρόμιο ${icao} · ${data.range||'Πιο πρόσφατες διαθέσιμες αναφορές'} · Πηγή OGIMET`;
-  for(const item of data.reports||[]){
-   const article=document.createElement('article');article.className='ww-live-result';
-   const heading=document.createElement('h4');heading.textContent=item.label;
-   const pre=document.createElement('pre');pre.textContent=item.text||'Δεν βρέθηκε διαθέσιμη αναφορά για το επιλεγμένο διάστημα.';
-   article.append(heading,pre);results.append(article);
-  }
-  if(!data.reports?.length)status.textContent=`Δεν βρέθηκαν διαθέσιμες αναφορές για ${icao}. Έλεγξε τον κωδικό ICAO ή δοκίμασε αργότερα.`;
- }catch(error){status.textContent=error.message||'Προσωρινό πρόβλημα επικοινωνίας με το OGIMET.';}
- finally{btn.disabled=false;btn.textContent='Αναζήτηση';}
-}
-\n</script>\n</body>
+</body>
 </html>
 
 <style id="weatherwise-menu-font-size-control">
@@ -8124,67 +8047,4 @@ html body[data-theme="lime-light"] .ww-observatory-satellite {
   box-shadow:0 0 0 5px color-mix(in srgb,var(--amber) 18%,transparent),
              0 0 22px 7px color-mix(in srgb,var(--amber) 44%,transparent)!important;
 }
-
-#overview .ww-principle-grid article:first-child{cursor:pointer;transition:transform .18s ease,border-color .18s ease,background .18s ease}
-#overview .ww-principle-grid article:first-child:hover,#overview .ww-principle-grid article:first-child:focus-visible{transform:translateY(-3px);border-color:#86d8e9;background:#263d50;outline:none}
-#overview .ww-principle-grid article:first-child .ww-live-card-hint{display:inline-block;margin-top:12px;color:#8bd8e8;font-size:11px;font-weight:700}
-.ww-live-aviation{margin:18px auto 0;max-width:1100px;padding:22px;border:1px solid rgba(126,205,225,.38);border-radius:16px;background:#172b3b;color:#eaf5fb;text-align:left;box-shadow:0 12px 30px rgba(0,0,0,.18)}
-.ww-live-aviation[hidden]{display:none}
-.ww-live-aviation-head{display:flex;align-items:flex-start;justify-content:space-between;gap:15px}
-.ww-live-aviation h3{margin:4px 0 8px;font-size:20px}
-.ww-live-aviation p{color:#afc5d5;font-size:13px;line-height:1.6;margin:4px 0 16px}
-.ww-live-close{border:0;border-radius:50%;width:34px;height:34px;background:#29465b;color:white;font-size:23px;cursor:pointer}
-.ww-live-search label{display:block;font-size:12px;color:#b8d0df;margin-bottom:6px}
-.ww-live-search-row{display:flex;gap:9px}
-.ww-live-search input{flex:1;min-width:0;padding:12px 14px;border:1px solid #52758b;border-radius:9px;background:#102231;color:#fff;font-size:16px;text-transform:uppercase;letter-spacing:1.5px}
-.ww-live-search-row button,.ww-live-type-row button{border:1px solid #6dbed2;border-radius:9px;background:#83d6e7;color:#102637;font-weight:700;padding:10px 18px;cursor:pointer}
-.ww-live-type-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
-.ww-live-type-row button{background:#20394c;color:#c5d9e5;border-color:#46677d;font-size:12px;padding:8px 12px}
-.ww-live-type-row button.active{background:#83d6e7;color:#102637;border-color:#83d6e7}
-.ww-live-status{margin:15px 0 8px;color:#9fc3d5;font-size:13px}
-.ww-live-results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.ww-live-result{min-width:0;border:1px solid #35556a;border-radius:10px;background:#102332;padding:13px}
-.ww-live-result h4{margin:0 0 9px;color:#91dcec;font-size:13px}
-.ww-live-result pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;color:#eaf4f8;font:12px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace}
-.ww-live-source{margin-top:13px;color:#8daabc;font-size:11px;line-height:1.5}
-@media(max-width:650px){.ww-live-aviation{padding:15px}.ww-live-results{grid-template-columns:1fr}.ww-live-search-row{flex-direction:column}.ww-live-search-row button{width:100%}}
-\n
-/* Interactive LIVE OBSERVATIONS card — preserve the existing editorial-card design */
-.ww-editorial-card.ww-live-observations-card{
- cursor:pointer;position:relative;transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease;
-}
-.ww-editorial-card.ww-live-observations-card:hover,
-.ww-editorial-card.ww-live-observations-card:focus-visible{
- transform:translateY(-3px);border-color:rgba(131,214,231,.8);
- box-shadow:0 12px 28px rgba(0,0,0,.2);outline:none;
-}
-.ww-editorial-card.ww-live-observations-card button{cursor:pointer}
-
-/* Dedicated METAR / TAF search page */
-.ww-aviation-page{padding:34px 3.2%;min-height:calc(100vh - 90px);background:linear-gradient(145deg,#172b3b,#1d3447);color:#eaf5fb}
-.ww-aviation-page-inner{max-width:1180px;margin:0 auto}
-.ww-aviation-page-top{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;margin-bottom:26px}
-.ww-aviation-page h1{font-size:clamp(27px,3vw,40px);margin:7px 0 10px;color:#f2f8fc}
-.ww-aviation-page-top p{max-width:760px;color:#afc5d5;line-height:1.7;margin:0}
-.ww-aviation-back{border:1px solid #46677d;border-radius:10px;padding:11px 15px;background:#20394c;color:#dcebf3;cursor:pointer;white-space:nowrap}
-.ww-aviation-search-card{padding:24px;border:1px solid rgba(126,205,225,.35);border-radius:16px;background:#1d3447;box-shadow:0 12px 30px rgba(0,0,0,.16)}
-.ww-aviation-page .ww-live-search label{display:block;color:#c5d9e5;font-size:13px;margin-bottom:9px}
-.ww-aviation-page .ww-live-search-row{display:flex;gap:10px}
-.ww-aviation-page .ww-live-search input{flex:1;min-width:0;padding:14px 16px;border:1px solid #52758b;border-radius:9px;background:#102231;color:#fff;font-size:18px;text-transform:uppercase;letter-spacing:2px}
-.ww-aviation-page .ww-live-search-row button{border:1px solid #6dbed2;border-radius:9px;background:#83d6e7;color:#102637;font-weight:700;padding:12px 24px;cursor:pointer}
-.ww-aviation-page .ww-live-type-row{display:flex;gap:9px;flex-wrap:wrap;margin-top:16px}
-.ww-aviation-page .ww-live-type-row button{background:#20394c;color:#c5d9e5;border:1px solid #46677d;border-radius:9px;padding:10px 15px;cursor:pointer}
-.ww-aviation-page .ww-live-type-row button.active{background:#83d6e7;color:#102637;border-color:#83d6e7}
-.ww-aviation-examples{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:18px;color:#9fb8c8;font-size:13px}
-.ww-aviation-examples button{border:1px solid #46677d;border-radius:20px;padding:7px 12px;background:#172b3b;color:#dcebf3;cursor:pointer}
-.ww-aviation-page .ww-live-status{margin:20px 0 12px;color:#b9d1df;font-size:14px}
-.ww-aviation-page .ww-live-results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
-.ww-aviation-page .ww-live-result{min-width:0;border:1px solid #35556a;border-radius:12px;background:#102332;padding:16px}
-.ww-aviation-page .ww-live-result h4{margin:0 0 10px;color:#91dcec;font-size:14px}
-.ww-aviation-page .ww-live-result pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;color:#eaf4f8;font:13px/1.7 ui-monospace,SFMono-Regular,Consolas,monospace}
-.ww-aviation-info-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:24px}
-.ww-aviation-info-grid article{display:flex;flex-direction:column;gap:8px;padding:18px;border:1px solid #35556a;border-radius:12px;background:#1d3447}
-.ww-aviation-info-grid strong{color:#91dcec}.ww-aviation-info-grid span{color:#afc5d5;font-size:13px;line-height:1.65}
-.ww-aviation-page .ww-live-source{margin-top:22px;padding-top:14px;border-top:1px solid #35556a;color:#8daabc;font-size:12px;line-height:1.6}
-@media(max-width:700px){.ww-aviation-page{padding:22px 14px}.ww-aviation-page-top{flex-direction:column}.ww-aviation-back{white-space:normal}.ww-aviation-page .ww-live-results,.ww-aviation-info-grid{grid-template-columns:1fr}.ww-aviation-page .ww-live-search-row{flex-direction:column}.ww-aviation-page .ww-live-search-row button{width:100%}}
 </style>
