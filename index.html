@@ -2354,6 +2354,12 @@ body[data-theme="weatherlive"] #overview::after{
 #reportUseLocationBtn:disabled{opacity:.65;cursor:wait}
 @media(max-width:620px){.report-location-row{flex-direction:column}.report-location-row #reportUseLocationBtn{width:100%}}
 
+
+.ww-aero-airport{display:block!important;grid-template-columns:1fr!important}
+.ww-aero-airport-head{flex-wrap:wrap}
+.ww-aero-maps-shortcut{display:inline-flex;align-items:center;gap:5px;margin-left:auto;padding:5px 9px;border:1px solid var(--line,#36566b);border-radius:7px;background:var(--panel,#172b3b);color:var(--text,#eaf4fa)!important;font-size:11px;font-weight:600;text-decoration:none!important;white-space:nowrap;transition:background .15s ease,border-color .15s ease}
+.ww-aero-maps-shortcut:hover{background:var(--panel2,#203d52);border-color:var(--cyan,#55b9d5)}
+.ww-aero-maps-shortcut span{font-size:13px}
 </style>
 
 <style id="weatherwise-remove-forecast-outer-frame">
@@ -7108,9 +7114,18 @@ html body .main > section.wl-intro.ww-observatory-hero {
    const cards=(payload.airports||[]).map(airport=>{
     const metar=reportCard('METAR',airport.metar);
     const taf=reportCard('TAF',airport.taf);
-    const mapQuery=encodeURIComponent(airport.icao+' airport');
-    const satellite=`<aside class="ww-aero-satellite"><div class="ww-aero-satellite-head"><strong>Δορυφορική εικόνα περιοχής</strong><span>${esc(airport.icao)}</span></div><iframe title="Δορυφορική εικόνα περιοχής αεροδρομίου ${esc(airport.icao)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://maps.google.com/maps?q=${mapQuery}&t=k&z=14&output=embed"></iframe><div class="ww-aero-satellite-note">Δορυφορική απεικόνιση περιοχής αεροδρομίου · Η εικόνα παρέχεται από Google Maps και ενδέχεται να μην είναι ζωντανή.</div></aside>`;
-    return `<article class="ww-aero-airport"><div class="ww-aero-airport-data"><header class="ww-aero-airport-head"><strong>${esc(airport.icao)}</strong><span>${esc(airport.label||'Αεροδρόμιο')}</span></header>${type!=='taf'?metar:''}${type!=='metar'?taf:''}</div>${satellite}</article>`;
+    const airportMapCenters={
+      LGAV:[37.9364,23.9445],LGTS:[40.5197,22.9709],EGLL:[51.4700,-0.4543],
+      KJFK:[40.6413,-73.7781],KLAX:[33.9416,-118.4085],LFPG:[49.0097,2.5479],
+      EDDF:[50.0379,8.5622],LIRF:[41.8003,12.2389],LGKR:[39.6019,19.9117],
+      LGRP:[36.4054,28.0862],LGSA:[35.5317,24.1497],LGIR:[35.3397,25.1803]
+    };
+    const mapCenter=airportMapCenters[String(airport.icao||'').toUpperCase()];
+    const mapsUrl=mapCenter
+      ? `https://www.google.com/maps/@${mapCenter[0]},${mapCenter[1]},14z/data=!3m1!1e3`
+      : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent((airport.icao||'')+' airport')}`;
+    const mapsShortcut=`<a class="ww-aero-maps-shortcut" href="${mapsUrl}" target="_blank" rel="noopener noreferrer" title="Άνοιγμα αεροδρομίου στο Google Maps"><span aria-hidden="true">↗</span> Google Maps</a>`;
+    return `<article class="ww-aero-airport"><div class="ww-aero-airport-data"><header class="ww-aero-airport-head"><strong>${esc(airport.icao)}</strong><span>${esc(airport.label||'Αεροδρόμιο')}</span>${mapsShortcut}</header>${type!=='taf'?metar:''}${type!=='metar'?taf:''}</div></article>`;
    }).join('');
    $('wwAeroResults').innerHTML=cards||'<div class="ww-aero-empty">Δεν βρέθηκαν αναφορές.</div>';
    const found=(payload.airports||[]).reduce((n,a)=>n+(a.metar?.length||0)+(a.taf?.length||0),0);
