@@ -2233,7 +2233,7 @@ body[data-frame-shadow="off"] .ww-day-chart,body[data-frame-shadow="off"] .ww-da
 .ww-day-chart h3{font-size:17px;margin:0 0 10px;color:var(--text)}
 .ww-day-chart-wrap{height:245px;position:relative}
 .ww-day-detail-note{color:var(--muted);font-size:12px;margin:16px 2px 0}
-.ww-three-day-card{cursor:pointer;transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
+.ww-three-day-card{cursor:pointer;user-select:none;transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
 .ww-three-day-card:hover,.ww-three-day-card:focus-visible{transform:translateY(-3px);border-color:var(--cyan);box-shadow:var(--ww-frame-shadow,0 8px 22px rgba(0,0,0,.18))!important;outline:none}
 @media(max-width:760px){.ww-day-detail-grid{grid-template-columns:1fr}.ww-day-chart-wrap{height:220px}.ww-day-detail-head{flex-direction:column;gap:12px}}
 
@@ -3369,7 +3369,7 @@ html body[data-frame-shadow="off"] #overview > .weather-layout > .atmospheric-ca
     <div class="card chart-card temp-evolution-card"><div class="card-head"><h3>Εξέλιξη της θερμοκρασίας</h3><span>ΕΠΟΜΕΝΕΣ 24 ΩΡΕΣ</span></div><div class="chart-wrap"><canvas id="tempChart"></canvas></div></div>
     <div class="ww-editorial-strip" aria-label="Μεταβλητές καιρού">
       <article class="ww-editorial-card"><div class="ww-eyebrow">WEATHER INTELLIGENCE</div><h3>Η πρόγνωση αποκτά πλαίσιο.</h3><p>Συνδυάστε τις τρέχουσες συνθήκες με την ωριαία και ημερήσια εξέλιξη, ώστε να έχετε μια ολοκληρωμένη εικόνα πριν από κάθε δραστηριότητα.</p><button type="button" onclick="document.querySelector('.nav[data-section=\\"forecast\\"]').click()">Αναλυτική πρόγνωση</button></article>
-      <article class="ww-editorial-card"><div class="ww-eyebrow">LIVE OBSERVATIONS</div><h3>Μετρήσεις σε πραγματικό χρόνο.</h3><p>Παρακολουθήστε θερμοκρασία, άνεμο, υγρασία και υετό από την επιλεγμένη τοποθεσία, μαζί με τα διαθέσιμα ατμοσφαιρικά στοιχεία.</p><button type="button" onclick="document.querySelector('.nav[data-section=\\"maps\\"]').click()">Άνοιγμα διαδραστικού χάρτη</button></article>
+      <article class="ww-editorial-card ww-live-observations-card" role="button" tabindex="0" aria-label="Άνοιγμα ζωντανών αεροπορικών μετρήσεων METAR και TAF" onclick="wwOpenLiveAviation()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();wwOpenLiveAviation();}"><div class="ww-eyebrow">LIVE OBSERVATIONS</div><h3>Μετρήσεις σε πραγματικό χρόνο.</h3><p>Παρακολουθήστε τις πιο πρόσφατες αεροπορικές παρατηρήσεις METAR και τις προγνώσεις TAF για οποιοδήποτε αεροδρόμιο παγκοσμίως, με δεδομένα από το OGIMET.</p><button type="button" onclick="event.stopPropagation();wwOpenLiveAviation()">Αναζήτηση METAR / TAF</button></article>
       <article class="ww-editorial-card"><div class="ww-eyebrow">FORECAST MODELS</div><h3>Δύο μοντέλα, μία εικόνα.</h3><p>Εναλλάξτε NOAA GFS και ECMWF IFS στα διαθέσιμα προγνωστικά πεδία και εξερευνήστε την εξέλιξη των φαινομένων στον χάρτη.</p><button type="button" onclick="document.querySelector('.nav[data-section=\\"forecast\\"]').click()">Εξερεύνηση δεδομένων</button></article>
     </div>
     <div class="ww-community-band">
@@ -3389,6 +3389,7 @@ html body[data-frame-shadow="off"] #overview > .weather-layout > .atmospheric-ca
       </div>
 
       <div id="wwLiveAviationPanel" class="ww-live-aviation" hidden>
+        <div class="ww-live-modal-card">
         <div class="ww-live-aviation-head">
           <div><div class="ww-eyebrow">LIVE AVIATION WEATHER · OGIMET</div><h3>Αεροπορικές αναφορές METAR / TAF</h3></div>
           <button type="button" class="ww-live-close" onclick="wwCloseLiveAviation()" aria-label="Κλείσιμο">×</button>
@@ -3409,6 +3410,7 @@ html body[data-frame-shadow="off"] #overview > .weather-layout > .atmospheric-ca
         <div id="wwAviationStatus" class="ww-live-status" aria-live="polite">Πληκτρολόγησε τον κωδικό ICAO για να αναζητήσεις αναφορές.</div>
         <div id="wwAviationResults" class="ww-live-results"></div>
         <div class="ww-live-source">Πηγή: OGIMET · Τα METAR είναι παρατηρήσεις και τα TAF αεροδρομιακές προγνώσεις. Ενδέχεται να υπάρχουν καθυστερήσεις ή κενά στη διαθεσιμότητα.</div>
+        </div>
       </div>
     </div>
     
@@ -7063,12 +7065,22 @@ html body .main > section.wl-intro.ww-observatory-hero {
 let wwAviationReportType='both';
 function wwOpenLiveAviation(){
  const panel=document.getElementById('wwLiveAviationPanel');
- if(!panel)return;
+ if(!panel){console.error('WeatherWise: METAR/TAF modal not found');return;}
  panel.hidden=false;
- panel.scrollIntoView({behavior:'smooth',block:'center'});
- setTimeout(()=>document.getElementById('wwAviationIcao')?.focus(),250);
+ panel.classList.add('ww-modal-open');
+ document.body.style.overflow='hidden';
+ setTimeout(()=>document.getElementById('wwAviationIcao')?.focus(),120);
 }
-function wwCloseLiveAviation(){const p=document.getElementById('wwLiveAviationPanel');if(p)p.hidden=true;}
+function wwCloseLiveAviation(){
+ const p=document.getElementById('wwLiveAviationPanel');
+ if(p){p.classList.remove('ww-modal-open');p.hidden=true;}
+ document.body.style.overflow='';
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')wwCloseLiveAviation();});
+document.addEventListener('click',e=>{
+ const panel=document.getElementById('wwLiveAviationPanel');
+ if(panel && e.target===panel)wwCloseLiveAviation();
+});
 function wwSetAviationType(type,button){
  wwAviationReportType=type;
  document.querySelectorAll('.ww-live-type-row button').forEach(b=>b.classList.toggle('active',b===button));
@@ -8134,4 +8146,42 @@ html body[data-theme="lime-light"] .ww-observatory-satellite {
 .ww-live-result pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;color:#eaf4f8;font:12px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace}
 .ww-live-source{margin-top:13px;color:#8daabc;font-size:11px;line-height:1.5}
 @media(max-width:650px){.ww-live-aviation{padding:15px}.ww-live-results{grid-template-columns:1fr}.ww-live-search-row{flex-direction:column}.ww-live-search-row button{width:100%}}
-\n</style>
+\n
+/* METAR/TAF modal: always appears above the page, not below the overview cards */
+#wwLiveAviationPanel.ww-live-aviation{
+  position:fixed!important;inset:0!important;z-index:2147483000!important;
+  display:none;align-items:center;justify-content:center;
+  width:100vw!important;height:100dvh!important;max-width:none!important;
+  margin:0!important;padding:22px!important;border:0!important;border-radius:0!important;
+  background:rgba(3,12,20,.78)!important;box-shadow:none!important;
+  overflow-y:auto!important;box-sizing:border-box!important;
+}
+#wwLiveAviationPanel.ww-live-aviation.ww-modal-open{display:flex!important}
+#wwLiveAviationPanel .ww-live-modal-card{
+  width:min(900px,100%)!important;max-height:calc(100dvh - 44px)!important;
+  overflow:auto!important;margin:auto!important;padding:24px!important;
+  border:1px solid rgba(126,205,225,.48)!important;border-radius:18px!important;
+  background:#172b3b!important;color:#eaf5fb!important;
+  box-shadow:0 24px 80px rgba(0,0,0,.5)!important;
+}
+#wwLiveAviationPanel .ww-live-aviation-head{position:sticky;top:0;background:#172b3b;z-index:2;padding-bottom:8px}
+#wwLiveAviationPanel .ww-live-close{font-size:26px;line-height:1}
+#wwLiveAviationPanel .ww-live-result{max-height:340px;overflow:auto}
+#wwLiveAviationPanel .ww-live-source{padding-top:8px;border-top:1px solid #35556a}
+@media(max-width:600px){
+ #wwLiveAviationPanel.ww-live-aviation{padding:10px!important}
+ #wwLiveAviationPanel .ww-live-modal-card{padding:16px!important;max-height:calc(100dvh - 20px)!important}
+}
+
+
+/* Interactive LIVE OBSERVATIONS card — preserve the existing editorial-card design */
+.ww-editorial-card.ww-live-observations-card{
+ cursor:pointer;position:relative;transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease;
+}
+.ww-editorial-card.ww-live-observations-card:hover,
+.ww-editorial-card.ww-live-observations-card:focus-visible{
+ transform:translateY(-3px);border-color:rgba(131,214,231,.8);
+ box-shadow:0 12px 28px rgba(0,0,0,.2);outline:none;
+}
+.ww-editorial-card.ww-live-observations-card button{cursor:pointer}
+</style>
