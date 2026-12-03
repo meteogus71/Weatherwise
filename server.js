@@ -1302,79 +1302,90 @@ const server = http.createServer(async (req, res) => {
   );
 
 
+
   if (req.method === 'GET' && url.pathname === '/api/aviation/nearest-airport') {
-    const city = String(url.searchParams.get('city') || '').trim();
-    if (!city || city.length > 120) {
+    const cityInput = String(url.searchParams.get('city') || '').trim();
+    if (!cityInput || cityInput.length > 120) {
       return send(res, 400, JSON.stringify({ error: 'Δώσε έγκυρο όνομα πόλης.' }), {
         'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store'
       });
     }
+    const normalizeCity = value => String(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('el').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+    const cityAliases = {
+      'αθηνα': { name:'Αθήνα',lat:37.9838,lon:23.7275,airports:[['LGAV','Athens International',37.9364,23.9445]] },
+      'athens': { name:'Athens',lat:37.9838,lon:23.7275,airports:[['LGAV','Athens International',37.9364,23.9445]] },
+      'θεσσαλονικη': { name:'Θεσσαλονίκη',lat:40.6401,lon:22.9444,airports:[['LGTS','Thessaloniki Airport',40.5197,22.9709]] },
+      'thessaloniki': { name:'Thessaloniki',lat:40.6401,lon:22.9444,airports:[['LGTS','Thessaloniki Airport',40.5197,22.9709]] },
+      'ρωμη': { name:'Ρώμη',lat:41.9028,lon:12.4964,airports:[['LIRA','Rome Ciampino',41.7994,12.5949],['LIRF','Rome Fiumicino',41.8003,12.2389]] },
+      'rome': { name:'Rome',lat:41.9028,lon:12.4964,airports:[['LIRA','Rome Ciampino',41.7994,12.5949],['LIRF','Rome Fiumicino',41.8003,12.2389]] },
+      'λονδινο': { name:'Λονδίνο',lat:51.5072,lon:-0.1276,airports:[['EGLL','London Heathrow',51.4700,-0.4543],['EGKK','London Gatwick',51.1537,-0.1821],['EGLC','London City',51.5053,0.0553]] },
+      'london': { name:'London',lat:51.5072,lon:-0.1276,airports:[['EGLC','London City',51.5053,0.0553],['EGLL','London Heathrow',51.4700,-0.4543],['EGKK','London Gatwick',51.1537,-0.1821]] },
+      'νεα υορκη': { name:'Νέα Υόρκη',lat:40.7128,lon:-74.0060,airports:[['KJFK','John F. Kennedy',40.6413,-73.7781],['KLGA','LaGuardia',40.7769,-73.8740],['KEWR','Newark',40.6895,-74.1745]] },
+      'new york': { name:'New York',lat:40.7128,lon:-74.0060,airports:[['KLGA','LaGuardia',40.7769,-73.8740],['KJFK','John F. Kennedy',40.6413,-73.7781],['KEWR','Newark',40.6895,-74.1745]] },
+      'παρισι': { name:'Παρίσι',lat:48.8566,lon:2.3522,airports:[['LFPO','Paris Orly',48.7233,2.3794],['LFPG','Paris Charles de Gaulle',49.0097,2.5479]] },
+      'paris': { name:'Paris',lat:48.8566,lon:2.3522,airports:[['LFPO','Paris Orly',48.7233,2.3794],['LFPG','Paris Charles de Gaulle',49.0097,2.5479]] },
+      'βερολινο': { name:'Βερολίνο',lat:52.5200,lon:13.4050,airports:[['EDDB','Berlin Brandenburg',52.3667,13.5033]] },
+      'berlin': { name:'Berlin',lat:52.5200,lon:13.4050,airports:[['EDDB','Berlin Brandenburg',52.3667,13.5033]] },
+      'μαδριτη': { name:'Μαδρίτη',lat:40.4168,lon:-3.7038,airports:[['LEMD','Madrid Barajas',40.4719,-3.5626]] },
+      'madrid': { name:'Madrid',lat:40.4168,lon:-3.7038,airports:[['LEMD','Madrid Barajas',40.4719,-3.5626]] }
+    };
+    const knownCity = cityAliases[normalizeCity(cityInput)];
+    const distanceKm = (lat1,lon1,lat2,lon2) => {
+      const rad=v=>v*Math.PI/180, dLat=rad(lat2-lat1), dLon=rad(lon2-lon1);
+      const h=Math.sin(dLat/2)**2+Math.cos(rad(lat1))*Math.cos(rad(lat2))*Math.sin(dLon/2)**2;
+      return 6371*2*Math.atan2(Math.sqrt(h),Math.sqrt(1-h));
+    };
     try {
-      const geoResponse = await fetch(
-        'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&addressdetails=1&q=' + encodeURIComponent(city),
-        { headers: { 'User-Agent': 'WeatherWise/1.0 (nearest airport lookup)', 'Accept': 'application/json', 'Accept-Language': 'el,en' }, signal: AbortSignal.timeout(12000) }
-      );
-      if (!geoResponse.ok) throw new Error('Η υπηρεσία εντοπισμού πόλης δεν ανταποκρίθηκε.');
-      const geo = await geoResponse.json();
-      if (!Array.isArray(geo) || !geo.length) {
-        return send(res, 404, JSON.stringify({ error: 'Δεν βρέθηκε η πόλη. Δοκίμασε π.χ. Αθήνα ή Thessaloniki.' }), {
-          'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store'
-        });
+      let cityName=knownCity?.name || cityInput, lat=knownCity?.lat, lon=knownCity?.lon;
+      let candidates=[];
+      if (knownCity) {
+        candidates=knownCity.airports.map(a=>({icao:a[0],name:a[1],lat:a[2],lon:a[3]}));
+      } else {
+        // Try Nominatim, then Photon. Both run server-side to avoid browser CORS restrictions.
+        const geocoders=[
+          'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&addressdetails=1&q='+encodeURIComponent(cityInput),
+          'https://photon.komoot.io/api/?limit=1&q='+encodeURIComponent(cityInput)
+        ];
+        let located=false, geoError=null;
+        for (let index=0; index<geocoders.length; index++) {
+          try {
+            const response=await fetch(geocoders[index],{
+              headers:{'User-Agent':'WeatherWise/1.0 (nearest airport lookup)','Accept':'application/json','Accept-Language':'el,en'},
+              signal:AbortSignal.timeout(9000)
+            });
+            if(!response.ok)throw new Error('Geocoding HTTP '+response.status);
+            const data=await response.json();
+            if(index===0 && Array.isArray(data) && data.length){
+              lat=Number(data[0].lat);lon=Number(data[0].lon);cityName=data[0].display_name||cityInput;located=true;
+            } else if(index===1 && data?.features?.length){
+              const feature=data.features[0];[lon,lat]=feature.geometry.coordinates;cityName=feature.properties?.name||cityInput;located=true;
+            }
+            if(located)break;
+          } catch(e){geoError=e;}
+        }
+        if(!located)throw new Error('Δεν ήταν διαθέσιμη καμία υπηρεσία εντοπισμού πόλης. Δοκίμασε ξανά ή χρησιμοποίησε κωδικό ICAO.');
+        if(!Number.isFinite(lat)||!Number.isFinite(lon))throw new Error('Οι συντεταγμένες της πόλης δεν είναι έγκυρες.');
+        const query=`[out:json][timeout:20];(nwr(around:150000,${lat},${lon})["aeroway"="aerodrome"];);out center tags;`;
+        for(const endpoint of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']){
+          try{
+            const r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8','User-Agent':'WeatherWise/1.0'},body:'data='+encodeURIComponent(query),signal:AbortSignal.timeout(18000)});
+            if(!r.ok)throw new Error('Airport lookup HTTP '+r.status);
+            const data=await r.json();
+            candidates=(data.elements||[]).map(el=>{
+              const tags=el.tags||{},point=el.center||el;
+              return {icao:String(tags.icao||tags['icao:code']||'').toUpperCase().trim(),name:tags.name||tags['name:en']||'Airport',lat:Number(point.lat),lon:Number(point.lon)};
+            }).filter(a=>/^[A-Z0-9]{4}$/.test(a.icao)&&Number.isFinite(a.lat)&&Number.isFinite(a.lon));
+            if(candidates.length)break;
+          }catch(e){geoError=e;}
+        }
       }
-      const lat = Number(geo[0].lat), lon = Number(geo[0].lon);
-      if (!Number.isFinite(lat) || !Number.isFinite(lon)) throw new Error('Οι συντεταγμένες της πόλης δεν είναι έγκυρες.');
-      const query = `[out:json][timeout:25];(nwr(around:150000,${lat},${lon})["aeroway"="aerodrome"];);out center tags;`;
-      const endpoints = [
-        'https://overpass-api.de/api/interpreter',
-        'https://overpass.kumi.systems/api/interpreter'
-      ];
-      let airportData = null, lastError = null;
-      for (const endpoint of endpoints) {
-        try {
-          const r = await fetch(endpoint, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8', 'User-Agent': 'WeatherWise/1.0' },
-            body: 'data=' + encodeURIComponent(query),
-            signal: AbortSignal.timeout(25000)
-          });
-          if (!r.ok) throw new Error(`Overpass HTTP ${r.status}`);
-          airportData = await r.json();
-          break;
-        } catch (e) { lastError = e; }
-      }
-      if (!airportData) throw new Error(lastError?.message || 'Η αναζήτηση αεροδρομίων απέτυχε.');
-      const distanceKm = (a,b) => {
-        const rad = v => v * Math.PI / 180;
-        const dLat = rad(a.lat-lat), dLon = rad(a.lon-lon);
-        const h = Math.sin(dLat/2)**2 + Math.cos(rad(lat))*Math.cos(rad(a.lat))*Math.sin(dLon/2)**2;
-        return 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1-h));
-      };
-      const candidates = (airportData.elements || []).map(el => {
-        const tags = el.tags || {}, point = el.center || el;
-        return {
-          icao: String(tags.icao || tags['icao:code'] || '').toUpperCase().trim(),
-          name: tags.name || tags['name:en'] || tags['name:el'] || 'Αεροδρόμιο',
-          lat: Number(point.lat), lon: Number(point.lon)
-        };
-      }).filter(a => /^[A-Z0-9]{4}$/.test(a.icao) && Number.isFinite(a.lat) && Number.isFinite(a.lon))
-        .map(a => ({ ...a, distanceKm: distanceKm(a) }))
-        .filter(a => a.distanceKm <= 150)
-        .sort((a,b) => a.distanceKm-b.distanceKm);
-      if (!candidates.length) {
-        return send(res, 404, JSON.stringify({ error: 'Δεν βρέθηκε κοντινό αεροδρόμιο με κωδικό ICAO σε ακτίνα 150 km.' }), {
-          'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store'
-        });
-      }
-      return send(res, 200, JSON.stringify({
-        city: geo[0].display_name || city,
-        airport: candidates[0],
-        alternatives: candidates.slice(1,5)
-      }), { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-    } catch (error) {
-      console.error('[Nearest airport]', error.message);
-      return send(res, 502, JSON.stringify({ error: 'Δεν ήταν δυνατός ο εντοπισμός κοντινού αεροδρομίου: ' + error.message }), {
-        'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store'
-      });
+      const ranked=candidates.map(a=>({...a,distanceKm:distanceKm(lat,lon,a.lat,a.lon)}))
+        .filter(a=>Number.isFinite(a.distanceKm)&&a.distanceKm<=150).sort((a,b)=>a.distanceKm-b.distanceKm);
+      if(!ranked.length)return send(res,404,JSON.stringify({error:'Δεν βρέθηκε κοντινό αεροδρόμιο με κωδικό ICAO σε ακτίνα 150 km.'}),{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});
+      return send(res,200,JSON.stringify({city:cityName,airport:ranked[0],alternatives:ranked.slice(1,5)}),{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});
+    } catch(error) {
+      console.error('[Nearest airport]',error.message);
+      return send(res,502,JSON.stringify({error:'Δεν ήταν δυνατός ο εντοπισμός πόλης/αεροδρομίου: '+error.message}),{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});
     }
   }
 

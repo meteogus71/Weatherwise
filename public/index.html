@@ -7107,6 +7107,8 @@ html body .main > section.wl-intro.ww-observatory-hero {
  async function search(){
   const rawQuery=$('wwAeroIcao').value.trim();
   let codes=parseCodes(rawQuery);
+  $('wwAeroResults').innerHTML='';
+  setStatus('');
   const type=form.querySelector('input[name="wwAeroType"]:checked')?.value||'both';
   if(!rawQuery){setStatus('Πληκτρολόγησε κωδικό ICAO ή όνομα πόλης.');return;}
   const looksLikeIcao=/^[A-Za-z0-9]{4}(?:[\s,;]+[A-Za-z0-9]{4})*$/.test(rawQuery);
@@ -7123,7 +7125,7 @@ html body .main > section.wl-intro.ww-observatory-hero {
     window.wwAeroResolvedCity={city:nearestPayload.city,airport:nearest};
     window.wwAeroMapCenter=[nearest.lat,nearest.lon];
     setStatus('Βρέθηκε το κοντινότερο αεροδρόμιο: '+nearest.name+' ('+nearest.icao+') · '+nearest.distanceKm.toFixed(1)+' km από την πόλη. Ανάκτηση METAR/TAF…');
-   }catch(error){setStatus('Σφάλμα αναζήτησης πόλης: '+error.message);return;}
+   }catch(error){$('wwAeroResults').innerHTML='<div class="ww-aero-empty">Δεν βρέθηκε αποτέλεσμα για την πόλη.</div>';setStatus('Σφάλμα αναζήτησης πόλης: '+error.message);return;}
   }else{
    if(codes.length>8){setStatus('Επίλεξε έως 8 αεροδρόμια ανά αναζήτηση.');return;}
    const invalid=codes.filter(c=>!/^[A-Z0-9]{4}$/.test(c));
