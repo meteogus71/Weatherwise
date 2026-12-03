@@ -2360,6 +2360,15 @@ body[data-theme="weatherlive"] #overview::after{
 .ww-aero-maps-shortcut{display:inline-flex;align-items:center;gap:5px;margin-left:auto;padding:5px 9px;border:1px solid var(--line,#36566b);border-radius:7px;background:var(--panel,#172b3b);color:var(--text,#eaf4fa)!important;font-size:11px;font-weight:600;text-decoration:none!important;white-space:nowrap;transition:background .15s ease,border-color .15s ease}
 .ww-aero-maps-shortcut:hover{background:var(--panel2,#203d52);border-color:var(--cyan,#55b9d5)}
 .ww-aero-maps-shortcut span{font-size:13px}
+
+.ww-aero-airport{display:grid!important;grid-template-columns:minmax(0,1.2fr) minmax(300px,.8fr)!important;align-items:stretch}
+.ww-aero-airport-data{min-width:0}
+.ww-aero-satellite{min-width:0;min-height:320px;display:flex;flex-direction:column;background:var(--panel,#172b3b);border-left:1px solid var(--line,#36566b)}
+.ww-aero-satellite-head{padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px;color:var(--text,#eaf4fa);font-size:12px;border-bottom:1px solid var(--line,#36566b)}
+.ww-aero-satellite-head span{color:var(--muted,#9bb4c4);font-size:10px}
+.ww-aero-satellite iframe{display:block;width:100%;height:100%;min-height:300px;flex:1;border:0;background:#142b3c}
+.ww-aero-maps-shortcut{padding:4px 8px;font-size:10px}
+@media(max-width:850px){.ww-aero-airport{grid-template-columns:1fr!important}.ww-aero-satellite{border-left:0;border-top:1px solid var(--line,#36566b);min-height:250px}.ww-aero-satellite iframe{min-height:230px}}
 </style>
 
 <style id="weatherwise-remove-forecast-outer-frame">
@@ -3410,12 +3419,12 @@ html body[data-frame-shadow="off"] #overview > .weather-layout > .atmospheric-ca
   </header>
   <div class="ww-aero-search-card">
    <form id="wwAeroForm">
-    <label for="wwAeroIcao">Αεροδρόμια · Κωδικοί ICAO</label>
+    <label for="wwAeroIcao">Αεροδρόμιο ή πόλη</label>
     <div class="ww-aero-inputrow">
-     <input id="wwAeroIcao" type="text" maxlength="39" placeholder="π.χ. LGAV, EGLL, KJFK" autocomplete="off" required>
+     <input id="wwAeroIcao" type="text" maxlength="39" placeholder="π.χ. LGAV, EGLL ή Αθήνα, Θεσσαλονίκη, Λονδίνο" autocomplete="off" required>
      <button id="wwAeroSubmit" type="submit">Αναζήτηση</button>
     </div>
-    <div class="ww-aero-help">Μπορείς να αναζητήσεις έως 8 αεροδρόμια ταυτόχρονα, χωρίζοντας τους κωδικούς με κόμμα ή κενό.</div>
+    <div class="ww-aero-help">Αναζήτησε έως 8 αεροδρόμια με κωδικούς ICAO ή γράψε το όνομα μιας πόλης για να εντοπιστεί το κοντινότερο αεροδρόμιο με διαθέσιμο ICAO.</div>
     <div class="ww-aero-options" role="group" aria-label="Τύπος αναφοράς">
      <label><input type="radio" name="wwAeroType" value="both" checked> METAR + TAF</label>
      <label><input type="radio" name="wwAeroType" value="metar"> Μόνο METAR</label>
@@ -3429,7 +3438,7 @@ html body[data-frame-shadow="off"] #overview > .weather-layout > .atmospheric-ca
     <button type="button" data-code="KJFK">KJFK · Νέα Υόρκη</button>
    </div>
   </div>
-  <div id="wwAeroStatus" class="ww-aero-status" aria-live="polite">Εισήγαγε έναν ή περισσότερους κωδικούς ICAO για να εμφανιστούν οι διαθέσιμες αναφορές.</div>
+  <div id="wwAeroStatus" class="ww-aero-status" aria-live="polite">Εισήγαγε κωδικό ICAO ή όνομα πόλης για να εμφανιστούν METAR και TAF.</div>
   <div id="wwAeroResults" class="ww-aero-results"></div>
   <footer class="ww-aero-disclaimer">Πηγή: OGIMET. Οι αναφορές εμφανίζονται όπως παρέχονται από την πηγή, χωρίς επιχειρησιακή εγγύηση. Οι ώρες είναι σε UTC. Μη χρησιμοποιείς τη σελίδα ως μοναδική πηγή για επιχειρησιακές ή κρίσιμες αποφάσεις.</footer>
  </div>
@@ -7096,12 +7105,44 @@ html body .main > section.wl-intro.ww-observatory-hero {
   return items.map(item=>`<div class="ww-aero-report"><h3>${type} · ${esc(item.time||'Ώρα UTC μη διαθέσιμη')}</h3><pre>${esc(item.report)}</pre></div>`).join('');
  }
  async function search(){
-  const codes=parseCodes($('wwAeroIcao').value);
+  const rawQuery=$('wwAeroIcao').value.trim();
+  let codes=parseCodes(rawQuery);
   const type=form.querySelector('input[name="wwAeroType"]:checked')?.value||'both';
-  if(!codes.length){setStatus('Πληκτρολόγησε τουλάχιστον έναν κωδικό ICAO.');return;}
-  if(codes.length>8){setStatus('Επίλεξε έως 8 αεροδρόμια ανά αναζήτηση.');return;}
-  const invalid=codes.filter(c=>!/^[A-Z0-9]{4}$/.test(c));
-  if(invalid.length){setStatus('Μη έγκυρος κωδικός ICAO: '+invalid.join(', ')+'. Κάθε κωδικός πρέπει να έχει 4 χαρακτήρες.');return;}
+  if(!rawQuery){setStatus('Πληκτρολόγησε κωδικό ICAO ή όνομα πόλης.');return;}
+  const looksLikeIcao=/^[A-Za-z0-9]{4}(?:[\\s,;]+[A-Za-z0-9]{4})*$/.test(rawQuery);
+  if(!looksLikeIcao){
+   if(/[;,]/.test(rawQuery)){setStatus('Για αναζήτηση πόλης γράψε ένα όνομα πόλης κάθε φορά. Για πολλαπλά αεροδρόμια χρησιμοποίησε κωδικούς ICAO.');return;}
+   setStatus('Εντοπισμός πόλης και κοντινότερου αεροδρομίου…');
+   try{
+    const geoResp=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q='+encodeURIComponent(rawQuery),{headers:{'Accept-Language':'el,en'}});
+    if(!geoResp.ok)throw new Error('Η υπηρεσία εντοπισμού πόλης δεν είναι διαθέσιμη.');
+    const geo=await geoResp.json();
+    if(!geo.length)throw new Error('Δεν βρέθηκε η πόλη. Δοκίμασε διαφορετική γραφή.');
+    const lat=Number(geo[0].lat),lon=Number(geo[0].lon);
+    const overpassQuery='[out:json][timeout:20];(nwr(around:100000,'+lat+','+lon+')["aeroway"="aerodrome"]["icao"];);out center tags;';
+    const airportResp=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:'data='+encodeURIComponent(overpassQuery)});
+    if(!airportResp.ok)throw new Error('Δεν ήταν δυνατή η αναζήτηση κοντινών αεροδρομίων.');
+    const airportData=await airportResp.json();
+    const candidates=(airportData.elements||[]).map(el=>{
+      const tags=el.tags||{},p=el.center||el;
+      const a=Number(p.lat),b=Number(p.lon);
+      const dlat=(a-lat)*Math.PI/180,dlon=(b-lon)*Math.PI/180;
+      const h=Math.sin(dlat/2)**2+Math.cos(lat*Math.PI/180)*Math.cos(a*Math.PI/180)*Math.sin(dlon/2)**2;
+      return {icao:String(tags.icao||'').toUpperCase(),name:tags.name||tags['name:en']||'Αεροδρόμιο',lat:a,lon:b,distance:6371*2*Math.atan2(Math.sqrt(h),Math.sqrt(1-h))};
+    }).filter(a=>/^[A-Z0-9]{4}$/.test(a.icao)&&Number.isFinite(a.distance)).sort((a,b)=>a.distance-b.distance);
+    if(!candidates.length)throw new Error('Δεν βρέθηκε αεροδρόμιο με κωδικό ICAO σε ακτίνα 100 km από την πόλη.');
+    const nearest=candidates[0];
+    codes=[nearest.icao];
+    window.wwAeroResolvedCity={city:geo[0].display_name,airport:nearest};
+    window.wwAeroMapCenter=[nearest.lat,nearest.lon];
+   }catch(error){setStatus('Σφάλμα αναζήτησης πόλης: '+error.message);return;}
+  }else{
+   if(codes.length>8){setStatus('Επίλεξε έως 8 αεροδρόμια ανά αναζήτηση.');return;}
+   const invalid=codes.filter(c=>!/^[A-Z0-9]{4}$/.test(c));
+   if(invalid.length){setStatus('Μη έγκυρος κωδικός ICAO: '+invalid.join(', ')+'. Κάθε κωδικός πρέπει να έχει 4 χαρακτήρες.');return;}
+   window.wwAeroResolvedCity=null;
+   window.wwAeroMapCenter=null;
+  }
   const id=++requestNo,button=$('wwAeroSubmit');
   button.disabled=true;button.textContent='Αναζήτηση…';
   $('wwAeroResults').innerHTML='';
@@ -7120,12 +7161,16 @@ html body .main > section.wl-intro.ww-observatory-hero {
       EDDF:[50.0379,8.5622],LIRF:[41.8003,12.2389],LGKR:[39.6019,19.9117],
       LGRP:[36.4054,28.0862],LGSA:[35.5317,24.1497],LGIR:[35.3397,25.1803]
     };
-    const mapCenter=airportMapCenters[String(airport.icao||'').toUpperCase()];
+    const knownCenter=airportMapCenters[String(airport.icao||'').toUpperCase()];
+    const mapCenter=(window.wwAeroMapCenter&&codes.length===1)?window.wwAeroMapCenter:knownCenter;
+    const mapLat=mapCenter?mapCenter[0]:null,mapLon=mapCenter?mapCenter[1]:null;
     const mapsUrl=mapCenter
-      ? `https://www.google.com/maps/@${mapCenter[0]},${mapCenter[1]},14z/data=!3m1!1e3`
+      ? `https://www.google.com/maps/@${mapLat},${mapLon},14z/data=!3m1!1e3`
       : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent((airport.icao||'')+' airport')}`;
-    const mapsShortcut=`<a class="ww-aero-maps-shortcut" href="${mapsUrl}" target="_blank" rel="noopener noreferrer" title="Άνοιγμα αεροδρομίου στο Google Maps"><span aria-hidden="true">↗</span> Google Maps</a>`;
-    return `<article class="ww-aero-airport"><div class="ww-aero-airport-data"><header class="ww-aero-airport-head"><strong>${esc(airport.icao)}</strong><span>${esc(airport.label||'Αεροδρόμιο')}</span>${mapsShortcut}</header>${type!=='taf'?metar:''}${type!=='metar'?taf:''}</div></article>`;
+    const mapsShortcut=`<a class="ww-aero-maps-shortcut" href="${mapsUrl}" target="_blank" rel="noopener noreferrer" title="Άνοιγμα στο Google Maps"><span aria-hidden="true">↗</span> Maps</a>`;
+    const mapQuery=mapCenter?`ll=${mapLat},${mapLon}`:`q=${encodeURIComponent((airport.icao||'')+' airport')}`;
+    const satellite=`<aside class="ww-aero-satellite"><div class="ww-aero-satellite-head"><strong>Δορυφορική εικόνα περιοχής</strong><span>${esc(airport.icao)}</span></div><iframe title="Δορυφορική εικόνα περιοχής αεροδρομίου ${esc(airport.icao)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://maps.google.com/maps?${mapQuery}&z=14&t=k&output=embed"></iframe></aside>`;
+    return `<article class="ww-aero-airport"><div class="ww-aero-airport-data"><header class="ww-aero-airport-head"><strong>${esc(airport.icao)}</strong><span>${esc(airport.label||'Αεροδρόμιο')}</span>${mapsShortcut}</header>${type!=='taf'?metar:''}${type!=='metar'?taf:''}</div>${satellite}</article>`;
    }).join('');
    $('wwAeroResults').innerHTML=cards||'<div class="ww-aero-empty">Δεν βρέθηκαν αναφορές.</div>';
    const found=(payload.airports||[]).reduce((n,a)=>n+(a.metar?.length||0)+(a.taf?.length||0),0);
