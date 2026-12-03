@@ -3421,7 +3421,7 @@ html body[data-frame-shadow="off"] #overview > .weather-layout > .atmospheric-ca
    <div class="point-day"><div class="point-day-name">Tomorrow</div><div class="point-day-icon">—</div><div class="point-day-temps">— / —</div><div class="point-day-rain">— rain</div></div>
    <div class="point-day"><div class="point-day-name">+2 days</div><div class="point-day-icon">—</div><div class="point-day-temps">— / —</div><div class="point-day-rain">— rain</div></div>
   </div>
-  <a href="#forecast" class="point-open-forecast" id="pointForecastLink">Open full forecast →</a>
+  <a href="#overview" class="point-open-forecast" id="pointForecastLink" onclick="openSelectedPointForecast();return false;">Δες αναλυτική πρόγνωση →</a>
   <div class="point-weather-status" id="pointStatus">Επιλέξτε οποιοδήποτε σημείο στον χάρτη.</div>
  </aside>
 </div>
@@ -6171,6 +6171,26 @@ function initPointWeatherMap(){
  loadPointWeather(37.9838,23.7275);
  setTimeout(()=>pointWeatherMap.invalidateSize(),250);
 }
+
+function openSelectedPointForecast(){
+ const markerPoint=pointWeatherMarker&&pointWeatherMarker.getLatLng();
+ if(!markerPoint){
+  pointSet('pointStatus','Επίλεξε πρώτα ένα σημείο στον χάρτη.');
+  return;
+ }
+ lat=markerPoint.lat;
+ lon=markerPoint.lng;
+ const selectedName=(document.getElementById('pointPlaceName')?.textContent||'').trim();
+ city=selectedName && !['Επιλεγμένη περιοχή','Αναγνώριση περιοχής…','Κοντινή περιοχή'].includes(selectedName)
+  ? selectedName
+  : `${lat.toFixed(4)}°, ${lon.toFixed(4)}°`;
+ const forecastLabel=document.getElementById('forecastLocationLabel');
+ if(forecastLabel)forecastLabel.textContent='Περιοχή πρόγνωσης: '+city;
+ navigateWeatherWiseSection('overview');
+ window.scrollTo({top:0,left:0,behavior:'smooth'});
+ loadWeather();
+}
+
 async function reverseGeocodeWeatherPoint(latitude,longitude,token){
  const title=$('pointPlaceName');
  if(title)title.textContent='Αναγνώριση περιοχής…';
