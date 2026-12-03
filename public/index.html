@@ -8168,4 +8168,34 @@ html body[data-theme="lime-light"] .ww-observatory-satellite {
 .ww-aero-disclaimer{margin-top:22px;border-top:1px solid #36566b;padding-top:14px;color:#89a7b9;font-size:11px;line-height:1.6}
 @media(max-width:760px){.ww-aero-page{padding:22px 14px}.ww-aero-header{flex-direction:column}.ww-aero-results{grid-template-columns:1fr}.ww-aero-inputrow{flex-direction:column}.ww-aero-inputrow button{width:100%}}
 
+
+/* Aeronautical page follows the active WeatherWise theme */
+.ww-aero-page{
+ background:var(--bg)!important;color:var(--text)!important;
+}
+.ww-aero-search-card,.ww-aero-airport{
+ background:var(--panel)!important;border-color:var(--line)!important;color:var(--text)!important;
+ box-shadow:var(--ww-frame-shadow,0 8px 22px rgba(0,0,0,.18));
+}
+.ww-aero-airport-head,.ww-aero-options label{
+ background:var(--panel2)!important;border-color:var(--line)!important;color:var(--text)!important;
+}
+.ww-aero-header h1,.ww-aero-airport-head strong,.ww-aero-report pre{color:var(--text)!important}
+.ww-aero-header p,.ww-aero-clock,.ww-aero-help,.ww-aero-status,.ww-aero-disclaimer,
+.ww-aero-examples{color:var(--muted)!important}
+.ww-aero-eyebrow,.ww-aero-report h3{color:var(--amber)!important}
+.ww-aero-clock,.ww-aero-examples button,.ww-aero-options label{border-color:var(--line)!important}
+.ww-aero-examples button{background:var(--panel2)!important;color:var(--text)!important}
+.ww-aero-inputrow input{background:var(--bg)!important;color:var(--text)!important;border-color:var(--line)!important}
+.ww-aero-inputrow input::placeholder{color:var(--muted)!important}
+.ww-aero-inputrow button{background:var(--cyan)!important;color:var(--bg)!important}
+.ww-aero-options input{accent-color:var(--cyan)}
+.ww-aero-disclaimer{border-color:var(--line)!important}
+.ww-aero-empty{color:var(--amber)!important}
+body[data-theme="arctic"] .ww-aero-page{background:var(--bg)!important}
+body[data-theme="arctic"] .ww-aero-search-card,body[data-theme="arctic"] .ww-aero-airport{background:var(--panel)!important}
+body[data-theme="glass"] .ww-aero-search-card,body[data-theme="glass"] .ww-aero-airport{
+ backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+}
+
 </style>
