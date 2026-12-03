@@ -7108,7 +7108,9 @@ html body .main > section.wl-intro.ww-observatory-hero {
    const cards=(payload.airports||[]).map(airport=>{
     const metar=reportCard('METAR',airport.metar);
     const taf=reportCard('TAF',airport.taf);
-    return `<article class="ww-aero-airport"><header class="ww-aero-airport-head"><strong>${esc(airport.icao)}</strong><span>${esc(airport.label||'Αεροδρόμιο')}</span></header>${type!=='taf'?metar:''}${type!=='metar'?taf:''}</article>`;
+    const mapQuery=encodeURIComponent(airport.icao+' airport');
+    const satellite=`<aside class="ww-aero-satellite"><div class="ww-aero-satellite-head"><strong>Δορυφορική εικόνα περιοχής</strong><span>${esc(airport.icao)}</span></div><iframe title="Δορυφορική εικόνα περιοχής αεροδρομίου ${esc(airport.icao)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://maps.google.com/maps?q=${mapQuery}&t=k&z=14&output=embed"></iframe><div class="ww-aero-satellite-note">Δορυφορική απεικόνιση περιοχής αεροδρομίου · Η εικόνα παρέχεται από Google Maps και ενδέχεται να μην είναι ζωντανή.</div></aside>`;
+    return `<article class="ww-aero-airport"><div class="ww-aero-airport-data"><header class="ww-aero-airport-head"><strong>${esc(airport.icao)}</strong><span>${esc(airport.label||'Αεροδρόμιο')}</span></header>${type!=='taf'?metar:''}${type!=='metar'?taf:''}</div>${satellite}</article>`;
    }).join('');
    $('wwAeroResults').innerHTML=cards||'<div class="ww-aero-empty">Δεν βρέθηκαν αναφορές.</div>';
    const found=(payload.airports||[]).reduce((n,a)=>n+(a.metar?.length||0)+(a.taf?.length||0),0);
@@ -8198,4 +8200,15 @@ body[data-theme="glass"] .ww-aero-search-card,body[data-theme="glass"] .ww-aero-
  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
 }
 
+
+/* Aeronautical METAR/TAF + satellite imagery split layout */
+.ww-aero-results{display:flex!important;flex-direction:column;gap:16px}
+.ww-aero-airport{display:grid!important;grid-template-columns:minmax(0,1.2fr) minmax(300px,.8fr);align-items:stretch}
+.ww-aero-airport-data{min-width:0}
+.ww-aero-satellite{min-width:0;min-height:320px;display:flex;flex-direction:column;background:var(--panel,#172b3b);border-left:1px solid var(--line,#36566b)}
+.ww-aero-satellite-head{padding:12px 14px;display:flex;justify-content:space-between;align-items:center;gap:8px;color:var(--text,#eaf4fa);font-size:12px;border-bottom:1px solid var(--line,#36566b)}
+.ww-aero-satellite-head span{color:var(--muted,#9bb4c4);font-size:10px}
+.ww-aero-satellite iframe{display:block;width:100%;height:100%;min-height:300px;border:0;background:#142b3c}
+.ww-aero-satellite-note{padding:8px 12px;color:var(--muted,#9bb4c4);font-size:10px;line-height:1.45}
+@media(max-width:850px){.ww-aero-airport{grid-template-columns:1fr}.ww-aero-satellite{border-left:0;border-top:1px solid var(--line,#36566b);min-height:270px}.ww-aero-satellite iframe{min-height:250px}}
 </style>
