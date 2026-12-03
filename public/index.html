@@ -3386,7 +3386,7 @@ html body[data-frame-shadow="off"] #overview > .weather-layout > .atmospheric-ca
     <div class="card chart-card temp-evolution-card"><div class="card-head"><h3>Εξέλιξη της θερμοκρασίας</h3><span>ΕΠΟΜΕΝΕΣ 24 ΩΡΕΣ</span></div><div class="chart-wrap"><canvas id="tempChart"></canvas></div></div>
     <div class="ww-editorial-strip" aria-label="Μεταβλητές καιρού">
       <article class="ww-editorial-card"><div class="ww-eyebrow">WEATHER INTELLIGENCE</div><h3>Η πρόγνωση αποκτά πλαίσιο.</h3><p>Συνδυάστε τις τρέχουσες συνθήκες με την ωριαία και ημερήσια εξέλιξη, ώστε να έχετε μια ολοκληρωμένη εικόνα πριν από κάθε δραστηριότητα.</p><button type="button" onclick="document.querySelector('.nav[data-section=\\"forecast\\"]').click()">Αναλυτική πρόγνωση</button></article>
-      <article class="ww-editorial-card ww-live-observations-card" role="link" tabindex="0" aria-label="Μετάβαση στις Παρατηρήσεις αεροδρομίων" onclick="document.querySelector('.nav[data-section=\"aeronautical\"]').click()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();document.querySelector('.nav[data-section=\"aeronautical\"]').click();}"><div class="ww-eyebrow">LIVE OBSERVATIONS</div><h3>Μετρήσεις σε πραγματικό χρόνο.</h3><p>Δείτε τις τρέχουσες μετεωρολογικές παρατηρήσεις METAR και τις αεροπορικές προγνώσεις TAF των αεροδρομίων. Ενημερωθείτε για άνεμο, ορατότητα, νέφωση, καιρικά φαινόμενα και τις αναμενόμενες μεταβολές.</p><button type="button" onclick="event.stopPropagation();document.querySelector('.nav[data-section=\"aeronautical\"]').click()">Παρατηρήσεις αεροδρομίων</button></article>
+      <article class="ww-editorial-card ww-live-observations-card" role="link" tabindex="0" aria-label="Μετάβαση στις Παρατηρήσεις αεροδρομίων" onclick="openAeronauticalCard()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openAeronauticalCard();}"><div class="ww-eyebrow">LIVE OBSERVATIONS</div><h3>Μετρήσεις σε πραγματικό χρόνο.</h3><p>Δείτε τις τρέχουσες μετεωρολογικές παρατηρήσεις METAR και τις αεροπορικές προγνώσεις TAF των αεροδρομίων. Ενημερωθείτε για άνεμο, ορατότητα, νέφωση, καιρικά φαινόμενα και τις αναμενόμενες μεταβολές.</p><button type="button" onclick="event.stopPropagation();openAeronauticalCard()">Παρατηρήσεις αεροδρομίων</button></article>
       <article class="ww-editorial-card"><div class="ww-eyebrow">FORECAST MODELS</div><h3>Δύο μοντέλα, μία εικόνα.</h3><p>Εναλλάξτε NOAA GFS και ECMWF IFS στα διαθέσιμα προγνωστικά πεδία και εξερευνήστε την εξέλιξη των φαινομένων στον χάρτη.</p><button type="button" onclick="document.querySelector('.nav[data-section=\\"forecast\\"]').click()">Εξερεύνηση δεδομένων</button></article>
     </div>
     <div class="ww-community-band">
@@ -5275,6 +5275,14 @@ function wwSatInit(){
     },10*60*1000);
   }
   setTimeout(()=>wwSatMap.invalidateSize(),180);
+}
+
+function openAeronauticalCard(){
+  navigateWeatherWiseSection('aeronautical');
+  requestAnimationFrame(()=>{
+    const card=document.getElementById('aeronautical');
+    if(card) card.scrollIntoView({behavior:'smooth',block:'start'});
+  });
 }
 
 function navigateWeatherWiseSection(sectionName){
