@@ -7109,32 +7109,20 @@ html body .main > section.wl-intro.ww-observatory-hero {
   let codes=parseCodes(rawQuery);
   const type=form.querySelector('input[name="wwAeroType"]:checked')?.value||'both';
   if(!rawQuery){setStatus('Πληκτρολόγησε κωδικό ICAO ή όνομα πόλης.');return;}
-  const looksLikeIcao=/^[A-Za-z0-9]{4}(?:[\\s,;]+[A-Za-z0-9]{4})*$/.test(rawQuery);
+  const looksLikeIcao=/^[A-Za-z0-9]{4}(?:[\s,;]+[A-Za-z0-9]{4})*$/.test(rawQuery);
   if(!looksLikeIcao){
    if(/[;,]/.test(rawQuery)){setStatus('Για αναζήτηση πόλης γράψε ένα όνομα πόλης κάθε φορά. Για πολλαπλά αεροδρόμια χρησιμοποίησε κωδικούς ICAO.');return;}
    setStatus('Εντοπισμός πόλης και κοντινότερου αεροδρομίου…');
    try{
-    const geoResp=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q='+encodeURIComponent(rawQuery),{headers:{'Accept-Language':'el,en'}});
-    if(!geoResp.ok)throw new Error('Η υπηρεσία εντοπισμού πόλης δεν είναι διαθέσιμη.');
-    const geo=await geoResp.json();
-    if(!geo.length)throw new Error('Δεν βρέθηκε η πόλη. Δοκίμασε διαφορετική γραφή.');
-    const lat=Number(geo[0].lat),lon=Number(geo[0].lon);
-    const overpassQuery='[out:json][timeout:20];(nwr(around:100000,'+lat+','+lon+')["aeroway"="aerodrome"]["icao"];);out center tags;';
-    const airportResp=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:'data='+encodeURIComponent(overpassQuery)});
-    if(!airportResp.ok)throw new Error('Δεν ήταν δυνατή η αναζήτηση κοντινών αεροδρομίων.');
-    const airportData=await airportResp.json();
-    const candidates=(airportData.elements||[]).map(el=>{
-      const tags=el.tags||{},p=el.center||el;
-      const a=Number(p.lat),b=Number(p.lon);
-      const dlat=(a-lat)*Math.PI/180,dlon=(b-lon)*Math.PI/180;
-      const h=Math.sin(dlat/2)**2+Math.cos(lat*Math.PI/180)*Math.cos(a*Math.PI/180)*Math.sin(dlon/2)**2;
-      return {icao:String(tags.icao||'').toUpperCase(),name:tags.name||tags['name:en']||'Αεροδρόμιο',lat:a,lon:b,distance:6371*2*Math.atan2(Math.sqrt(h),Math.sqrt(1-h))};
-    }).filter(a=>/^[A-Z0-9]{4}$/.test(a.icao)&&Number.isFinite(a.distance)).sort((a,b)=>a.distance-b.distance);
-    if(!candidates.length)throw new Error('Δεν βρέθηκε αεροδρόμιο με κωδικό ICAO σε ακτίνα 100 km από την πόλη.');
-    const nearest=candidates[0];
+    const nearestResponse=await fetch('/api/aviation/nearest-airport?city='+encodeURIComponent(rawQuery),{cache:'no-store'});
+    const nearestPayload=await nearestResponse.json();
+    if(!nearestResponse.ok)throw new Error(nearestPayload.error||'Δεν βρέθηκε κοντινό αεροδρόμιο.');
+    const nearest=nearestPayload.airport;
+    if(!nearest||!/^[A-Z0-9]{4}$/.test(nearest.icao||''))throw new Error('Δεν βρέθηκε έγκυρος κωδικός ICAO για την πόλη.');
     codes=[nearest.icao];
-    window.wwAeroResolvedCity={city:geo[0].display_name,airport:nearest};
+    window.wwAeroResolvedCity={city:nearestPayload.city,airport:nearest};
     window.wwAeroMapCenter=[nearest.lat,nearest.lon];
+    setStatus('Βρέθηκε το κοντινότερο αεροδρόμιο: '+nearest.name+' ('+nearest.icao+') · '+nearest.distanceKm.toFixed(1)+' km από την πόλη. Ανάκτηση METAR/TAF…');
    }catch(error){setStatus('Σφάλμα αναζήτησης πόλης: '+error.message);return;}
   }else{
    if(codes.length>8){setStatus('Επίλεξε έως 8 αεροδρόμια ανά αναζήτηση.');return;}

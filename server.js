@@ -1301,6 +1301,83 @@ const server = http.createServer(async (req, res) => {
     `http://${req.headers.host || 'localhost'}`
   );
 
+
+  if (req.method === 'GET' && url.pathname === '/api/aviation/nearest-airport') {
+    const city = String(url.searchParams.get('city') || '').trim();
+    if (!city || city.length > 120) {
+      return send(res, 400, JSON.stringify({ error: 'Δώσε έγκυρο όνομα πόλης.' }), {
+        'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store'
+      });
+    }
+    try {
+      const geoResponse = await fetch(
+        'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&addressdetails=1&q=' + encodeURIComponent(city),
+        { headers: { 'User-Agent': 'WeatherWise/1.0 (nearest airport lookup)', 'Accept': 'application/json', 'Accept-Language': 'el,en' }, signal: AbortSignal.timeout(12000) }
+      );
+      if (!geoResponse.ok) throw new Error('Η υπηρεσία εντοπισμού πόλης δεν ανταποκρίθηκε.');
+      const geo = await geoResponse.json();
+      if (!Array.isArray(geo) || !geo.length) {
+        return send(res, 404, JSON.stringify({ error: 'Δεν βρέθηκε η πόλη. Δοκίμασε π.χ. Αθήνα ή Thessaloniki.' }), {
+          'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store'
+        });
+      }
+      const lat = Number(geo[0].lat), lon = Number(geo[0].lon);
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) throw new Error('Οι συντεταγμένες της πόλης δεν είναι έγκυρες.');
+      const query = `[out:json][timeout:25];(nwr(around:150000,${lat},${lon})["aeroway"="aerodrome"];);out center tags;`;
+      const endpoints = [
+        'https://overpass-api.de/api/interpreter',
+        'https://overpass.kumi.systems/api/interpreter'
+      ];
+      let airportData = null, lastError = null;
+      for (const endpoint of endpoints) {
+        try {
+          const r = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8', 'User-Agent': 'WeatherWise/1.0' },
+            body: 'data=' + encodeURIComponent(query),
+            signal: AbortSignal.timeout(25000)
+          });
+          if (!r.ok) throw new Error(`Overpass HTTP ${r.status}`);
+          airportData = await r.json();
+          break;
+        } catch (e) { lastError = e; }
+      }
+      if (!airportData) throw new Error(lastError?.message || 'Η αναζήτηση αεροδρομίων απέτυχε.');
+      const distanceKm = (a,b) => {
+        const rad = v => v * Math.PI / 180;
+        const dLat = rad(a.lat-lat), dLon = rad(a.lon-lon);
+        const h = Math.sin(dLat/2)**2 + Math.cos(rad(lat))*Math.cos(rad(a.lat))*Math.sin(dLon/2)**2;
+        return 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1-h));
+      };
+      const candidates = (airportData.elements || []).map(el => {
+        const tags = el.tags || {}, point = el.center || el;
+        return {
+          icao: String(tags.icao || tags['icao:code'] || '').toUpperCase().trim(),
+          name: tags.name || tags['name:en'] || tags['name:el'] || 'Αεροδρόμιο',
+          lat: Number(point.lat), lon: Number(point.lon)
+        };
+      }).filter(a => /^[A-Z0-9]{4}$/.test(a.icao) && Number.isFinite(a.lat) && Number.isFinite(a.lon))
+        .map(a => ({ ...a, distanceKm: distanceKm(a) }))
+        .filter(a => a.distanceKm <= 150)
+        .sort((a,b) => a.distanceKm-b.distanceKm);
+      if (!candidates.length) {
+        return send(res, 404, JSON.stringify({ error: 'Δεν βρέθηκε κοντινό αεροδρόμιο με κωδικό ICAO σε ακτίνα 150 km.' }), {
+          'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store'
+        });
+      }
+      return send(res, 200, JSON.stringify({
+        city: geo[0].display_name || city,
+        airport: candidates[0],
+        alternatives: candidates.slice(1,5)
+      }), { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    } catch (error) {
+      console.error('[Nearest airport]', error.message);
+      return send(res, 502, JSON.stringify({ error: 'Δεν ήταν δυνατός ο εντοπισμός κοντινού αεροδρομίου: ' + error.message }), {
+        'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store'
+      });
+    }
+  }
+
   if (req.method === 'GET' && url.pathname === '/api/aviation/ogimet') {
     const rawCodes = String(url.searchParams.get('icao') || '').toUpperCase();
     const codes = [...new Set(rawCodes.split(/[\s,;]+/).map(s => s.trim()).filter(Boolean))];
