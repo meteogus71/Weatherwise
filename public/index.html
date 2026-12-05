@@ -4608,34 +4608,43 @@ async function loadWeather(){
  $('cityName').textContent=city;const forecastLocationLabel=$('forecastLocationLabel');if(forecastLocationLabel)forecastLocationLabel.textContent='Περιοχή πρόγνωσης: '+city;updateCityLandmark(city);$('condition').textContent=codeText(c.weather_code);$('currentTemp').textContent=temp(c.temperature_2m)+'°';
  $('updated').textContent='Ενημέρωση: '+new Date(c.time).toLocaleString('el-GR',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'short',hourCycle:'h23'});
  $('feels2').textContent=temp(c.apparent_temperature)+'°'+(isF?'F':'C');$('dew').textContent=temp(h.dew_point_2m?.[0] ?? c.temperature_2m)+'°'+(isF?'F':'C');$('pressure').textContent=Math.round(c.surface_pressure)+' hPa';$('visibility').textContent='—';
- // Pressure tendency: use hourly historical pressure observations from WeatherAPI.
- // Do not infer a past reading from the forward-only MET Norway forecast series.
+ // Pressure tendency: compare the latest hourly surface pressure with the value ~3 hours earlier.
  const pressureTrendEl=$('pressureTrend');
  if(pressureTrendEl){
-  const tendency=data.pressure_tendency;
-  if(tendency && Number.isFinite(Number(tendency.change_hpa))){
-   const change=Number(tendency.change_hpa);
+  const pressureTimes=Array.isArray(h.time)?h.time:[];
+  const pressureValues=Array.isArray(h.surface_pressure)?h.surface_pressure:[];
+  const nowMs=new Date(c.time).getTime();
+  const nearestPressureAt=targetMs=>{
+   let bestIndex=-1,bestDelta=Infinity;
+   pressureTimes.forEach((stamp,index)=>{
+    const value=pressureValues[index],stampMs=new Date(stamp).getTime();
+    if(value!==null&&value!==undefined&&Number.isFinite(Number(value))&&Number.isFinite(stampMs)){
+     const delta=Math.abs(stampMs-targetMs);
+     if(delta<bestDelta){bestDelta=delta;bestIndex=index;}
+    }
+   });
+   return bestIndex>=0&&bestDelta<=60*60*1000?Number(pressureValues[bestIndex]):null;
+  };
+  const pressureNow=nearestPressureAt(nowMs)??Number(c.surface_pressure);
+  const pressureThreeHoursAgo=nearestPressureAt(nowMs-3*60*60*1000);
+  if(Number.isFinite(pressureNow)&&Number.isFinite(pressureThreeHoursAgo)){
+   const change=pressureNow-pressureThreeHoursAgo;
    const rounded=Math.abs(change).toFixed(1);
-   const period=Number(tendency.period_hours)||3;
-   const periodLabel=`${period.toLocaleString('el-GR',{maximumFractionDigits:1})}ωρο`;
    if(change>=0.5){
-    pressureTrendEl.textContent=`↗ Ανοδική τάση (+${rounded} hPa / ${periodLabel})`;
+    pressureTrendEl.textContent=`↗ Ανοδική τάση (+${rounded} hPa / 3ωρο)`;
     pressureTrendEl.className='pressure-trend rising';
    }else if(change<=-0.5){
-    pressureTrendEl.textContent=`↘ Καθοδική τάση (−${rounded} hPa / ${periodLabel})`;
+    pressureTrendEl.textContent=`↘ Καθοδική τάση (−${rounded} hPa / 3ωρο)`;
     pressureTrendEl.className='pressure-trend falling';
    }else{
-    pressureTrendEl.textContent=`→ Σταθερή (μεταβολή ${change>0?'+':''}${change.toFixed(1)} hPa / ${periodLabel})`;
+    pressureTrendEl.textContent=`→ Σταθερή (μεταβολή ${change>0?'+':''}${change.toFixed(1)} hPa / 3ωρο)`;
     pressureTrendEl.className='pressure-trend steady';
    }
-   pressureTrendEl.title='Πηγή: ωριαία ιστορικά δεδομένα WeatherAPI';
   }else{
    pressureTrendEl.textContent='Τάση: μη διαθέσιμη';
    pressureTrendEl.className='pressure-trend';
-   pressureTrendEl.title='Δεν υπάρχουν επαρκείς ωριαίες ιστορικές παρατηρήσεις πίεσης για σύγκριση.';
   }
  }
-
  const currentHourIndex=Array.isArray(h.time)?Math.max(0,h.time.reduce((best,t,i)=>Math.abs(new Date(t)-new Date(c.time))<Math.abs(new Date(h.time[best])-new Date(c.time))?i:best,0)):0;
  const cloudValue=h.cloud_cover?.[currentHourIndex];
  $('cloudCover').textContent=Number.isFinite(cloudValue)?`${Math.round(cloudValue)} %`:'— %';
