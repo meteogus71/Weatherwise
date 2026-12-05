@@ -3116,6 +3116,33 @@ html body[data-frame-shadow="off"] #overview > .weather-layout > .atmospheric-ca
 }
 </style>
 
+
+<style id="weatherwise-header-surface-style">
+/* Include the complete top WeatherWise brand/search/control bar in the
+   Glass / Non-glass appearance selector, alongside the other surfaces. */
+html body[data-surface-style="glass"] header.wl-sitebar {
+  background:
+    linear-gradient(105deg,
+      color-mix(in srgb, var(--panel) 62%, var(--cyan) 10%),
+      color-mix(in srgb, var(--panel) 58%, transparent),
+      color-mix(in srgb, var(--panel) 64%, var(--blue) 9%)) !important;
+  background-color: color-mix(in srgb, var(--panel) 62%, transparent) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(145%) !important;
+  backdrop-filter: blur(18px) saturate(145%) !important;
+  border-bottom: 1px solid var(--line) !important;
+}
+html body[data-surface-style="solid"] header.wl-sitebar {
+  background: var(--panel) !important;
+  background-color: var(--panel) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  border-bottom: 1px solid var(--line) !important;
+}
+header.wl-sitebar .wl-sitebar-inner {
+  background: transparent !important;
+}
+</style>
+
 </head>
 <body>
 <div id="ww-header-spacer" aria-hidden="true"></div>
