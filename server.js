@@ -573,7 +573,8 @@ function buildMetNorwayOpenMeteoShape(raw, requested) {
     precipitation_probability: [],
     wind_speed_10m: [],
     wind_direction_10m: [],
-    wind_gusts_10m: []
+    wind_gusts_10m: [],
+    surface_pressure: []
   };
 
   for (const entry of series) {
@@ -612,6 +613,10 @@ function buildMetNorwayOpenMeteoShape(raw, requested) {
       d.wind_speed_of_gust != null
         ? d.wind_speed_of_gust * 3.6
         : null
+    );
+    // MET Norway supplies sea-level pressure in each forecast time step.
+    hourly.surface_pressure.push(
+      d.air_pressure_at_sea_level ?? null
     );
   }
 
@@ -735,6 +740,110 @@ function buildMetNorwayOpenMeteoShape(raw, requested) {
   };
 }
 // --------------------------------------------------
+// WEATHERAPI.COM OBSERVED HOURLY PRESSURE TENDENCY
+// Uses hourly historical pressure from WeatherAPI's history endpoint.
+// This is kept separate from the MET Norway forecast provider.
+// --------------------------------------------------
+async function enrichWithWeatherApiPressureTendency(data, lat, lon, forecast) {
+  const apiKey = process.env.WEATHERAPI_KEY;
+  if (!apiKey) return data;
+
+  const location = forecast?.location || {};
+  const localTime = String(location.localtime || '');
+  const localEpoch = Number(location.localtime_epoch);
+  if (!Number.isFinite(localEpoch) || !/^\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}/.test(localTime)) {
+    console.warn('[WeatherAPI pressure] Local time metadata unavailable; skipping tendency.');
+    return data;
+  }
+
+  const localDate = localTime.slice(0, 10);
+  const localHour = Number(localTime.slice(11, 13));
+  const dates = [localDate];
+
+  // Include yesterday when the three-hour comparison crosses local midnight.
+  if (localHour < 3) {
+    const [year, month, day] = localDate.split('-').map(Number);
+    const previousDate = new Date(Date.UTC(year, month - 1, day - 1))
+      .toISOString().slice(0, 10);
+    dates.push(previousDate);
+  }
+
+  try {
+    const historyPayloads = await Promise.all(dates.map(async date => {
+      const params = new URLSearchParams({
+        key: apiKey,
+        q: `${Number(lat)},${Number(lon)}`,
+        dt: date
+      });
+      const response = await fetch(
+        `https://api.weatherapi.com/v1/history.json?${params}`,
+        {
+          headers: { Accept: 'application/json' },
+          signal: AbortSignal.timeout(12000)
+        }
+      );
+      if (!response.ok) {
+        const detail = (await response.text()).slice(0, 240);
+        throw new Error(`WeatherAPI history HTTP ${response.status}: ${detail}`);
+      }
+      return response.json();
+    }));
+
+    const samples = [];
+    for (const payload of historyPayloads) {
+      for (const day of payload?.forecast?.forecastday || []) {
+        for (const hour of day?.hour || []) {
+          const epoch = Number(hour?.time_epoch);
+          const pressure = Number(hour?.pressure_mb);
+          if (Number.isFinite(epoch) && Number.isFinite(pressure)) {
+            samples.push({ epoch, pressure });
+          }
+        }
+      }
+    }
+    samples.sort((a, b) => a.epoch - b.epoch);
+
+    const latestAtOrBefore = target => {
+      let best = null;
+      for (const sample of samples) {
+        if (sample.epoch <= target + 300 &&
+            (!best || Math.abs(sample.epoch - target) < Math.abs(best.epoch - target))) {
+          best = sample;
+        }
+      }
+      return best && Math.abs(best.epoch - target) <= 75 * 60 ? best : null;
+    };
+
+    const currentSample = latestAtOrBefore(localEpoch);
+    const previousSample = latestAtOrBefore(localEpoch - 3 * 3600);
+
+    if (!currentSample || !previousSample) {
+      console.warn(`[WeatherAPI pressure] Not enough hourly observations for ${lat},${lon}.`);
+      return data;
+    }
+
+    const intervalHours = (currentSample.epoch - previousSample.epoch) / 3600;
+    if (intervalHours < 2 || intervalHours > 4) {
+      console.warn(`[WeatherAPI pressure] Invalid comparison interval (${intervalHours.toFixed(2)}h) for ${lat},${lon}.`);
+      return data;
+    }
+
+    data.pressure_tendency = {
+      change_hpa: Number((currentSample.pressure - previousSample.pressure).toFixed(2)),
+      period_hours: Number(intervalHours.toFixed(1)),
+      source: 'WeatherAPI hourly historical data',
+      current_time: new Date(currentSample.epoch * 1000).toISOString(),
+      previous_time: new Date(previousSample.epoch * 1000).toISOString()
+    };
+    console.log(`[WeatherAPI pressure] ${lat},${lon}: ${data.pressure_tendency.change_hpa} hPa / ${intervalHours.toFixed(1)}h`);
+  } catch (err) {
+    console.warn(`[WeatherAPI pressure] Historical pressure unavailable: ${err.message}`);
+  }
+
+  return data;
+}
+
+// --------------------------------------------------
 // WEATHERAPI.COM PRECIPITATION PROBABILITY ENRICHMENT
 // Uses WeatherAPI only for precipitation probability;
 // all other forecast fields continue to come from MET Norway.
@@ -770,6 +879,7 @@ async function enrichWithWeatherApiPrecipitation(data, lat, lon) {
     }
 
     const forecast = await response.json();
+    data = await enrichWithWeatherApiPressureTendency(data, lat, lon, forecast);
     const forecastDays = forecast?.forecast?.forecastday || [];
     const hourlyProbability = new Map();
     const dailyProbability = new Map();
