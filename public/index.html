@@ -3406,6 +3406,60 @@ header.wl-sitebar .wl-sitebar-inner {
 }
 
 </style>
+<style>
+
+/* User-requested: keep the cinematic weather backgrounds, remove all added motion overlays. */
+.city-current[data-landmark-state="fallback"] .city-current-shade::before,
+.city-current[data-landmark-state="fallback"] .city-current-shade::after{
+  animation:none!important;
+  display:none!important;
+  content:none!important;
+}
+.city-current[data-landmark-state="fallback"]{
+  transition:none!important;
+}
+.city-current[data-landmark-state="fallback"] #cityWeatherBackdrop{
+  animation:none!important;
+  transition:none!important;
+}
+
+</style>
+<style>
+
+/* User preference: retain only the flashing lightning effect during storms. */
+.city-current[data-landmark-state="fallback"] .city-current-shade::before{
+  content:none!important;
+  display:none!important;
+  animation:none!important;
+}
+.city-current[data-landmark-state="fallback"] .city-current-shade::after{
+  content:none!important;
+  display:none!important;
+  animation:none!important;
+}
+.city-current[data-landmark-state="fallback"][data-weather-mood="storm"] .city-current-shade::after{
+  content:""!important;
+  display:block!important;
+  position:absolute!important;
+  top:3%!important;
+  left:66%!important;
+  width:19%!important;
+  height:88%!important;
+  pointer-events:none!important;
+  clip-path:polygon(55% 0,100% 0,65% 39%,91% 39%,19% 100%,42% 55%,12% 55%)!important;
+  background:linear-gradient(180deg,rgba(255,255,255,.98),rgba(174,209,255,.88) 45%,rgba(255,222,145,.7))!important;
+  filter:drop-shadow(0 0 18px rgba(190,216,255,.9))!important;
+  opacity:0;
+  animation:ww-weather-lightning 6.5s infinite!important;
+}
+@media(prefers-reduced-motion:reduce){
+ .city-current[data-landmark-state="fallback"][data-weather-mood="storm"] .city-current-shade::after{
+   animation:none!important;
+   opacity:.65!important;
+ }
+}
+
+</style>
 </head>
 <body>
 <div id="ww-header-spacer" aria-hidden="true"></div>
