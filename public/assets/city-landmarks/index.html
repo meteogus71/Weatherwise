@@ -3213,6 +3213,81 @@ header.wl-sitebar .wl-sitebar-inner {
 }
 
 </style>
+<style>
+
+/* Weather-aware fallback background for the current-conditions city card.
+   Only active when no city landmark photo could be loaded. */
+.city-current[data-landmark-state="fallback"]{
+  background:linear-gradient(120deg,#26394f,#17263b 58%,#101b2c)!important;
+}
+.city-current[data-landmark-state="fallback"] .city-current-shade{
+  background:linear-gradient(90deg,rgba(5,14,27,.76) 0%,rgba(5,14,27,.40) 56%,rgba(5,14,27,.20) 100%),linear-gradient(0deg,rgba(5,14,27,.38),transparent 65%)!important;
+  overflow:hidden;
+}
+.city-current[data-landmark-state="fallback"] .city-landmark-caption{display:none!important}
+.city-current[data-landmark-state="fallback"][data-weather-mood="clear"][data-weather-day="day"]{
+  background:radial-gradient(circle at 78% 25%,rgba(255,221,130,.92) 0 5%,rgba(255,196,91,.38) 13%,transparent 34%),linear-gradient(125deg,#4d7898 0%,#d19b61 54%,#526d83 100%)!important;
+}
+.city-current[data-landmark-state="fallback"][data-weather-mood="clear"][data-weather-day="night"]{
+  background:radial-gradient(circle at 78% 22%,rgba(221,235,255,.82) 0 3%,transparent 14%),radial-gradient(ellipse at 75% 100%,#465a78 0%,transparent 52%),linear-gradient(125deg,#101d39,#24395a 60%,#111b30)!important;
+}
+.city-current[data-landmark-state="fallback"][data-weather-mood="partly"]{
+  background:radial-gradient(circle at 78% 24%,rgba(255,224,153,.7) 0 5%,transparent 20%),radial-gradient(ellipse at 76% 34%,rgba(241,246,250,.58) 0 12%,transparent 30%),linear-gradient(125deg,#477a9f,#7e9eb1 55%,#314d6b)!important;
+}
+.city-current[data-landmark-state="fallback"][data-weather-mood="cloudy"]{
+  background:radial-gradient(ellipse at 75% 35%,rgba(206,218,228,.40),transparent 35%),linear-gradient(125deg,#536575,#354657 58%,#202e40)!important;
+}
+.city-current[data-landmark-state="fallback"][data-weather-mood="fog"]{
+  background:radial-gradient(ellipse at 72% 45%,rgba(231,237,239,.70),transparent 38%),radial-gradient(ellipse at 35% 75%,rgba(194,208,215,.48),transparent 48%),linear-gradient(125deg,#697d87,#425563 65%,#263b4b)!important;
+}
+.city-current[data-landmark-state="fallback"][data-weather-mood="rain"]{
+  background:radial-gradient(ellipse at 80% 10%,rgba(105,147,178,.38),transparent 35%),linear-gradient(125deg,#263e58,#1d3048 58%,#111e31)!important;
+}
+.city-current[data-landmark-state="fallback"][data-weather-mood="snow"]{
+  background:radial-gradient(ellipse at 78% 18%,rgba(221,242,255,.72),transparent 34%),linear-gradient(125deg,#66869d,#3d607b 55%,#253f5a)!important;
+}
+.city-current[data-landmark-state="fallback"][data-weather-mood="storm"]{
+  background:radial-gradient(ellipse at 72% 15%,rgba(116,103,158,.42),transparent 36%),linear-gradient(125deg,#20253b,#302b46 52%,#111a2b)!important;
+}
+.city-current[data-landmark-state="fallback"][data-weather-mood="rain"] .city-current-shade::before,
+.city-current[data-landmark-state="fallback"][data-weather-mood="storm"] .city-current-shade::before{
+  content:"";position:absolute;inset:-35% -10%;pointer-events:none;opacity:.46;
+  background:repeating-linear-gradient(108deg,transparent 0 17px,rgba(207,229,245,.38) 18px,transparent 19px 34px);
+  animation:ww-weather-rain 1.25s linear infinite;
+}
+.city-current[data-landmark-state="fallback"][data-weather-mood="snow"] .city-current-shade::before{
+  content:"";position:absolute;inset:0;pointer-events:none;opacity:.7;
+  background-image:radial-gradient(circle,rgba(255,255,255,.95) 0 1.5px,transparent 2px),radial-gradient(circle,rgba(235,248,255,.8) 0 2px,transparent 2.7px),radial-gradient(circle,rgba(255,255,255,.72) 0 1px,transparent 1.8px);
+  background-size:58px 58px,91px 91px,37px 37px;background-position:0 0,23px 31px,13px 9px;
+  animation:ww-weather-snow 8s linear infinite;
+}
+.city-current[data-landmark-state="fallback"][data-weather-mood="fog"] .city-current-shade::before{
+  content:"";position:absolute;inset:12% -20%;pointer-events:none;opacity:.48;filter:blur(12px);
+  background:repeating-linear-gradient(0deg,transparent 0 24px,rgba(238,245,248,.42) 30px 42px,transparent 50px 72px);
+  animation:ww-weather-fog 12s ease-in-out infinite alternate;
+}
+.city-current[data-landmark-state="fallback"][data-weather-mood="storm"] .city-current-shade::after{
+  content:"";position:absolute;top:3%;left:66%;width:19%;height:88%;pointer-events:none;
+  clip-path:polygon(55% 0,100% 0,65% 39%,91% 39%,19% 100%,42% 55%,12% 55%);
+  background:linear-gradient(180deg,rgba(255,255,255,.98),rgba(174,209,255,.88) 45%,rgba(255,222,145,.7));
+  filter:drop-shadow(0 0 18px rgba(190,216,255,.9));
+  opacity:0;animation:ww-weather-lightning 6.5s infinite;
+}
+@keyframes ww-weather-rain{from{transform:translate3d(-12px,-20px,0)}to{transform:translate3d(12px,20px,0)}}
+@keyframes ww-weather-snow{from{background-position:0 -20px,23px 11px,13px -30px}to{background-position:0 120px,23px 151px,13px 70px}}
+@keyframes ww-weather-fog{from{transform:translateX(-4%);opacity:.28}to{transform:translateX(4%);opacity:.62}}
+@keyframes ww-weather-lightning{
+  0%,72%,76%,100%{opacity:0}
+  73%{opacity:.9}
+  74%{opacity:.12}
+  75%{opacity:.78}
+}
+@media(prefers-reduced-motion:reduce){
+ .city-current[data-landmark-state="fallback"] .city-current-shade::before,
+ .city-current[data-landmark-state="fallback"] .city-current-shade::after{animation:none!important}
+}
+
+</style>
 </head>
 <body>
 <div id="ww-header-spacer" aria-hidden="true"></div>
@@ -4059,6 +4134,23 @@ async function findCommonsCityImage(cityText){
  cityLandmarkCache.set(cacheKey,null);return null;
 }
 
+
+function setCityWeatherBackdrop(weatherCode,isDay){
+ const panel=document.querySelector('#overview .city-current');
+ if(!panel)return;
+ const code=Number(weatherCode);
+ let mood='partly';
+ if([95,96,99].includes(code))mood='storm';
+ else if([71,73,75,77,85,86].includes(code))mood='snow';
+ else if([45,48].includes(code))mood='fog';
+ else if([51,53,55,56,57,61,63,65,66,67,80,81,82].includes(code))mood='rain';
+ else if(code===3)mood='cloudy';
+ else if(code===0)mood='clear';
+ else if([1,2].includes(code))mood='partly';
+ panel.dataset.weatherMood=mood;
+ panel.dataset.weatherDay=Number(isDay)===0?'night':'day';
+}
+
 function updateCityLandmark(cityText){
  const img=$('cityLandmark'),caption=$('cityLandmarkCaption');if(!img)return;
  const requestId=++cityLandmarkRequest;
@@ -4607,7 +4699,7 @@ async function loadWeather(){
  if(rainProbability===null)rainProbability=0;
  $('rainStat').innerHTML=`${rainProbability}<span class="unit">%</span>`;
  $('feels').textContent=`Αίσθηση: ${temp(c.apparent_temperature)}°`; $('windDir').textContent=`Διεύθυνση: ${dir(c.wind_direction_10m)} (${c.wind_direction_10m}°)`;
- $('cityName').textContent=city;const forecastLocationLabel=$('forecastLocationLabel');if(forecastLocationLabel)forecastLocationLabel.textContent='Περιοχή πρόγνωσης: '+city;updateCityLandmark(city);$('condition').textContent=codeText(c.weather_code);$('currentTemp').textContent=temp(c.temperature_2m)+'°';
+ $('cityName').textContent=city;const forecastLocationLabel=$('forecastLocationLabel');if(forecastLocationLabel)forecastLocationLabel.textContent='Περιοχή πρόγνωσης: '+city;updateCityLandmark(city);setCityWeatherBackdrop(c.weather_code,c.is_day);$('condition').textContent=codeText(c.weather_code);$('currentTemp').textContent=temp(c.temperature_2m)+'°';
  $('updated').textContent='Ενημέρωση: '+new Date(c.time).toLocaleString('el-GR',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'short',hourCycle:'h23'});
  $('feels2').textContent=temp(c.apparent_temperature)+'°'+(isF?'F':'C');$('dew').textContent=temp(h.dew_point_2m?.[0] ?? c.temperature_2m)+'°'+(isF?'F':'C');$('pressure').textContent=Math.round(c.surface_pressure)+' hPa';$('visibility').textContent='—';
  // Pressure tendency: compare the latest hourly surface pressure with the value ~3 hours earlier.
