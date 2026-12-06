@@ -3371,6 +3371,26 @@ header.wl-sitebar .wl-sitebar-inner {
 }
 
 </style>
+<style>
+
+/* Reliable weather-photo layer for the live city card */
+.city-current #cityWeatherBackdrop{
+ position:absolute!important;inset:0!important;width:100%!important;height:100%!important;
+ display:block!important;object-fit:cover!important;object-position:center 55%!important;
+ z-index:-3!important;opacity:0;pointer-events:none;transition:opacity .45s ease;
+}
+.city-current[data-landmark-state="fallback"] #cityWeatherBackdrop{opacity:1!important}
+.city-current[data-landmark-state="loading-local"] #cityWeatherBackdrop{opacity:0!important}
+.city-current[data-landmark-state="image"] #cityWeatherBackdrop{opacity:0!important}
+.city-current[data-landmark-state="fallback"] .city-landmark{opacity:0!important}
+.city-current[data-landmark-state="fallback"] .city-current-shade{
+ background:linear-gradient(90deg,rgba(4,12,24,.55) 0%,rgba(4,12,24,.24) 58%,rgba(4,12,24,.16) 100%),linear-gradient(0deg,rgba(4,12,24,.28),transparent 65%)!important;
+}
+@media(max-width:650px){
+ .city-current #cityWeatherBackdrop{object-position:center 55%!important}
+}
+
+</style>
 </head>
 <body>
 <div id="ww-header-spacer" aria-hidden="true"></div>
@@ -3586,7 +3606,7 @@ header.wl-sitebar .wl-sitebar-inner {
     </div>
     <div class="grid weather-layout">
       <div class="card current city-current">
-        <img class="city-landmark" id="cityLandmark" alt="" aria-hidden="true">
+        <img id="cityWeatherBackdrop" alt="" aria-hidden="true"><img class="city-landmark" id="cityLandmark" alt="" aria-hidden="true">
         <div class="city-current-shade"></div>
         <div class="city-current-copy"><div class="eyebrow">ΤΡΕΧΟΥΣΕΣ ΣΥΝΘΗΚΕΣ</div><div class="place" id="cityName">Αθήνα, Ελλάδα</div><div class="condition" id="condition">Φόρτωση μετεωρολογικών δεδομένων…</div><div class="bigtemp" id="currentTemp">--°</div><div class="small" id="updated">Τελευταία ενημέρωση —</div></div>
         <div class="city-landmark-caption" id="cityLandmarkCaption"></div>
@@ -4218,6 +4238,33 @@ async function findCommonsCityImage(cityText){
 }
 
 
+
+function applyCityWeatherBackdrop(panel){
+ if(!panel)return;
+ const mood=panel.dataset.weatherMood||'partly';
+ const day=panel.dataset.weatherDay==='night'?'night':'day';
+ const files={
+  clear:{day:'clear-day.jpg',night:'clear-night.jpg'},
+  partly:{day:'partly-cloudy.jpg',night:'partly-cloudy-night.jpg'},
+  cloudy:{day:'overcast.jpg',night:'overcast-night.jpg'},
+  rain:{day:'rain-day.jpg',night:'rain-night.jpg'},
+  snow:{day:'snow-day.jpg',night:'snow-night.jpg'},
+  fog:{day:'fog-day.jpg',night:'fog-night.jpg'},
+  storm:{day:'rain-day.jpg',night:'storm-night-city.webp'}
+ };
+ const file=(files[mood]||files.partly)[day];
+ const image=panel.querySelector('#cityWeatherBackdrop');
+ if(!image)return;
+ const next='/assets/weather-backgrounds/'+file;
+ if(image.getAttribute('src')!==next){
+  image.onload=()=>{image.dataset.loaded='true';};
+  image.onerror=()=>{image.dataset.loaded='false';console.warn('WeatherWise background image unavailable:',next);};
+  image.dataset.loaded='loading';
+  image.src=next;
+ }
+ image.alt='Καιρικό σκηνικό: '+mood;
+}
+
 function setCityWeatherBackdrop(weatherCode,isDay){
  const panel=document.querySelector('#overview .city-current');
  if(!panel)return;
@@ -4232,6 +4279,7 @@ function setCityWeatherBackdrop(weatherCode,isDay){
  else if([1,2].includes(code))mood='partly';
  panel.dataset.weatherMood=mood;
  panel.dataset.weatherDay=Number(isDay)===0?'night':'day';
+ applyCityWeatherBackdrop(panel);
 }
 
 function updateCityLandmark(cityText){
@@ -4251,12 +4299,12 @@ function updateCityLandmark(cityText){
  const setFallback=()=>{
   if(requestId!==cityLandmarkRequest)return;
   img.onload=null;img.onerror=null;img.removeAttribute('src');img.style.opacity='0';
-  if(panel)panel.dataset.landmarkState='fallback';
+  if(panel){panel.dataset.landmarkState='fallback';applyCityWeatherBackdrop(panel);}
   if(caption){caption.textContent='';caption.title='';}
  };
  const showImage=(url,title,credit='',onError=null)=>{
   if(requestId!==cityLandmarkRequest)return;
-  img.onload=()=>{if(requestId===cityLandmarkRequest){img.style.opacity='.82';if(panel)panel.dataset.landmarkState='image';}};
+  img.onload=()=>{if(requestId===cityLandmarkRequest){img.style.opacity='.82';if(panel){panel.dataset.landmarkState='image';const weatherBg=panel.querySelector('#cityWeatherBackdrop');if(weatherBg)weatherBg.style.opacity='0';}}};
   img.onerror=()=>{if(requestId!==cityLandmarkRequest)return;img.style.opacity='0';if(typeof onError==='function')onError();else setFallback();};
   img.alt=title||cityName;img.style.opacity='0';img.src=url;
   if(caption){caption.textContent=title||cityName;caption.title=credit||'';}
