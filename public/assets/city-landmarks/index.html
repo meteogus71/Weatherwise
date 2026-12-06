@@ -3288,6 +3288,89 @@ header.wl-sitebar .wl-sitebar-inner {
 }
 
 </style>
+<style>
+
+/* Cinematic night-thunderstorm artwork supplied by the user */
+.city-current[data-landmark-state="fallback"][data-weather-mood="storm"][data-weather-day="night"]{
+  background-image:
+    linear-gradient(90deg,rgba(4,12,22,.26) 0%,rgba(4,12,22,.10) 55%,rgba(4,12,22,.18) 100%),
+    url('/assets/weather-backgrounds/storm-night-city.webp')!important;
+  background-size:cover!important;
+  background-position:center 56%!important;
+  background-repeat:no-repeat!important;
+}
+.city-current[data-landmark-state="fallback"][data-weather-mood="storm"][data-weather-day="night"] .city-current-shade{
+  background:linear-gradient(90deg,rgba(3,10,20,.58) 0%,rgba(3,10,20,.24) 58%,rgba(3,10,20,.12) 100%),linear-gradient(0deg,rgba(3,10,20,.30),transparent 68%)!important;
+}
+.city-current[data-landmark-state="fallback"][data-weather-mood="storm"][data-weather-day="night"] .city-current-shade::after{
+  display:none!important;
+}
+@media(max-width:650px){
+ .city-current[data-landmark-state="fallback"][data-weather-mood="storm"][data-weather-day="night"]{
+   background-position:center 60%!important;
+ }
+}
+
+</style>
+<style>
+
+/* Cinematic city-weather backgrounds: activate only when no landmark image exists. */
+.city-current[data-landmark-state="fallback"][data-weather-mood="clear"][data-weather-day="day"],
+.city-current[data-landmark-state="fallback"][data-weather-mood="clear"]:not([data-weather-day="night"]){
+  background-image:linear-gradient(90deg,rgba(5,16,30,.20),rgba(5,16,30,.06) 58%,rgba(5,16,30,.12)),url('/assets/weather-backgrounds/clear-day.jpg')!important;
+  background-size:cover!important;background-position:center 55%!important;background-repeat:no-repeat!important;
+}
+.city-current[data-landmark-state="fallback"][data-weather-mood="clear"][data-weather-day="night"]{
+  background-image:linear-gradient(90deg,rgba(3,10,24,.24),rgba(3,10,24,.12) 58%,rgba(3,10,24,.20)),url('/assets/weather-backgrounds/clear-night.jpg')!important;
+  background-size:cover!important;background-position:center 55%!important;background-repeat:no-repeat!important;
+}
+.city-current[data-landmark-state="fallback"][data-weather-mood="partly"][data-weather-day="day"],
+.city-current[data-landmark-state="fallback"][data-weather-mood="partly"]:not([data-weather-day="night"]){
+  background-image:linear-gradient(90deg,rgba(5,16,30,.24),rgba(5,16,30,.08) 58%,rgba(5,16,30,.14)),url('/assets/weather-backgrounds/partly-cloudy.jpg')!important;
+  background-size:cover!important;background-position:center 55%!important;background-repeat:no-repeat!important;
+}
+.city-current[data-landmark-state="fallback"][data-weather-mood="partly"][data-weather-day="night"]{
+  background-image:linear-gradient(90deg,rgba(3,10,24,.24),rgba(3,10,24,.12) 58%,rgba(3,10,24,.20)),url('/assets/weather-backgrounds/partly-cloudy-night.jpg')!important;
+  background-size:cover!important;background-position:center 55%!important;background-repeat:no-repeat!important;
+}
+.city-current[data-landmark-state="fallback"][data-weather-mood="cloudy"][data-weather-day="day"],
+.city-current[data-landmark-state="fallback"][data-weather-mood="cloudy"]:not([data-weather-day="night"]){
+  background-image:linear-gradient(90deg,rgba(5,15,28,.32),rgba(5,15,28,.18) 58%,rgba(5,15,28,.22)),url('/assets/weather-backgrounds/overcast.jpg')!important;
+  background-size:cover!important;background-position:center 55%!important;background-repeat:no-repeat!important;
+}
+.city-current[data-landmark-state="fallback"][data-weather-mood="cloudy"][data-weather-day="night"]{
+  background-image:linear-gradient(90deg,rgba(2,8,18,.28),rgba(2,8,18,.18) 58%,rgba(2,8,18,.24)),url('/assets/weather-backgrounds/overcast-night.jpg')!important;
+  background-size:cover!important;background-position:center 55%!important;background-repeat:no-repeat!important;
+}
+.city-current[data-landmark-state="fallback"][data-weather-mood="rain"][data-weather-day="day"],
+.city-current[data-landmark-state="fallback"][data-weather-mood="rain"]:not([data-weather-day="night"]){
+  background-image:linear-gradient(90deg,rgba(3,13,25,.34),rgba(3,13,25,.18) 58%,rgba(3,13,25,.26)),url('/assets/weather-backgrounds/rain-day.jpg')!important;
+  background-size:cover!important;background-position:center 55%!important;background-repeat:no-repeat!important;
+}
+.city-current[data-landmark-state="fallback"][data-weather-mood="rain"][data-weather-day="night"]{
+  background-image:linear-gradient(90deg,rgba(2,8,20,.30),rgba(2,8,20,.16) 58%,rgba(2,8,20,.26)),url('/assets/weather-backgrounds/rain-night.jpg')!important;
+  background-size:cover!important;background-position:center 55%!important;background-repeat:no-repeat!important;
+}
+.city-current[data-landmark-state="fallback"][data-weather-mood="snow"][data-weather-day="day"],
+.city-current[data-landmark-state="fallback"][data-weather-mood="snow"]:not([data-weather-day="night"]){
+  background-image:linear-gradient(90deg,rgba(8,24,39,.28),rgba(8,24,39,.12) 58%,rgba(8,24,39,.20)),url('/assets/weather-backgrounds/snow-day.jpg')!important;
+  background-size:cover!important;background-position:center 55%!important;background-repeat:no-repeat!important;
+}
+.city-current[data-landmark-state="fallback"][data-weather-mood="snow"][data-weather-day="night"]{
+  background-image:linear-gradient(90deg,rgba(3,10,23,.32),rgba(3,10,23,.16) 58%,rgba(3,10,23,.24)),url('/assets/weather-backgrounds/snow-night.jpg')!important;
+  background-size:cover!important;background-position:center 55%!important;background-repeat:no-repeat!important;
+}
+.city-current[data-landmark-state="fallback"][data-weather-mood="fog"][data-weather-day="day"],
+.city-current[data-landmark-state="fallback"][data-weather-mood="fog"]:not([data-weather-day="night"]){
+  background-image:linear-gradient(90deg,rgba(16,30,39,.28),rgba(16,30,39,.12) 58%,rgba(16,30,39,.20)),url('/assets/weather-backgrounds/fog-day.jpg')!important;
+  background-size:cover!important;background-position:center 55%!important;background-repeat:no-repeat!important;
+}
+.city-current[data-landmark-state="fallback"][data-weather-mood="fog"][data-weather-day="night"]{
+  background-image:linear-gradient(90deg,rgba(3,12,25,.30),rgba(3,12,25,.18) 58%,rgba(3,12,25,.24)),url('/assets/weather-backgrounds/fog-night.jpg')!important;
+  background-size:cover!important;background-position:center 55%!important;background-repeat:no-repeat!important;
+}
+
+</style>
 </head>
 <body>
 <div id="ww-header-spacer" aria-hidden="true"></div>
